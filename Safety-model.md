@@ -1,6 +1,6 @@
 # Safety model
 
-An agent that clicks around an app will, sooner or later, click Delete. SceneScout does not rely on the agent's judgement to prevent that: every request the page sends is checked on the network against the session's write mode, and a request the mode refuses never reaches the server. Why it is enforced there and not in the prompt: [ADR 2](https://github.com/brunoboto96/SceneScout/blob/main/docs/adr/0002-enforce-the-write-policy-at-the-network-layer.md).
+An agent that clicks around an app will, sooner or later, click Delete. SceneScout does not rely on the agent's judgement to prevent that: every request the page sends is checked on the network against the session's write mode, and a request the mode refuses never reaches the server. Why it is enforced there and not in the prompt: [ADR 2](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/docs/adr/0002-enforce-the-write-policy-at-the-network-layer.md).
 
 Only test apps you own or are authorised to test.
 
@@ -23,7 +23,7 @@ Only test apps you own or are authorised to test.
 
 A refused request is logged as `🛡 WRITE-POLICY blocked` in the tool result. That is the safety net working, not a defect in the app, and it is not filed as one: the errors it causes are counted separately in the report's summary.
 
-The server never sees a refused request, but the page's own `fetch` or XHR is answered with a `403` in the server's place rather than dropped. The page's handling of a refusal then really runs, which is useful: a page that shows an error is behaving correctly, and a page that claims "Saved" is lying to its user. That second case is reported as `false_success`, a high finding ([ADR 9](https://github.com/brunoboto96/SceneScout/blob/main/docs/adr/0009-a-refused-write-is-answered-not-dropped.md)).
+The server never sees a refused request, but the page's own `fetch` or XHR is answered with a `403` in the server's place rather than dropped. The page's handling of a refusal then really runs, which is useful: a page that shows an error is behaving correctly, and a page that claims "Saved" is lying to its user. That second case is reported as `false_success`, a high finding ([ADR 9](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/docs/adr/0009-a-refused-write-is-answered-not-dropped.md)).
 
 `scout_request`, which calls the app's API directly as the session, meets the same policy. A refused call returns `REFUSED by the write policy` instead of a status, because the server was never asked and the result proves nothing either way.
 
@@ -52,7 +52,7 @@ Frames that were not read are listed on a `FRAMES` line, and the summary should 
 
 - Everything a run keeps is in `.scenescout/` in the project: memory, findings, notes, reports, saved logins. That folder writes its own `.gitignore`, so `git add -A` does not commit it. The one exception is `flows/*.json`, which are meant to be committed.
 - Saved logins are owner-only files, and their values are never printed.
-- The live view writes nothing to disk ([ADR 7](https://github.com/brunoboto96/SceneScout/blob/main/docs/adr/0007-the-live-view-is-local-read-only-and-leaves-nothing-behind.md)). A recorded run does, which is why recording must be asked for ([ADR 8](https://github.com/brunoboto96/SceneScout/blob/main/docs/adr/0008-a-recorded-run-is-evidence-and-must-be-asked-for.md)).
+- The live view writes nothing to disk ([ADR 7](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/docs/adr/0007-the-live-view-is-local-read-only-and-leaves-nothing-behind.md)). A recorded run does, which is why recording must be asked for ([ADR 8](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/docs/adr/0008-a-recorded-run-is-evidence-and-must-be-asked-for.md)).
 - `scout_upload` generates its file in memory. A `filePath` you give it is fenced to the project under test by its real path.
 
 ## Keys and forks in CI
@@ -60,7 +60,7 @@ Frames that were not read are listed on a `FRAMES` line, and the summary should 
 - **`scenescout check` needs no key and no secret.** It can run on every pull request, forks included.
 - **`scenescout ci` reads the model key from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` and nowhere else.** There is no option or action input for it. The browser and the MCP server run in a child process started without the key, and every line the run prints or writes is passed through a redaction of the key values and of anything shaped like a provider key.
 - **A fork's pull request gets no secrets under `pull_request`**, so `scenescout ci` exits 2 there for want of a key. Do not work around that with `pull_request_target` or `workflow_run` while checking out and starting the fork's app: the fork's code would run beside the key, and its pages would be the text the model reads.
-- **`/scenescout qa` keeps the key away from pull-request code by construction.** The job that holds the key checks out nothing, builds nothing and runs SceneScout from an exact release tag against an already-deployed preview. The team-membership token reaches only the gate job. Forks are refused unless `SCENESCOUT_QA_ALLOW_FORKS` is `true`, and the run stays `read-only` ([ADR 15](https://github.com/brunoboto96/SceneScout/blob/main/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md)).
+- **`/scenescout qa` keeps the key away from pull-request code by construction.** The job that holds the key checks out nothing, builds nothing and runs SceneScout from an exact release tag against an already-deployed preview. The team-membership token reaches only the gate job. Forks are refused unless `SCENESCOUT_QA_ALLOW_FORKS` is `true`, and the run stays `read-only` ([ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md)).
 - **Scripted sign-in credentials** follow the rules in [Signing in](Signing-in#the-rules-for-ci-credentials).
 
-Found a way past the write policy? Report it privately, as [SECURITY.md](https://github.com/brunoboto96/SceneScout/blob/main/SECURITY.md) describes.
+Found a way past the write policy? Report it privately, as [SECURITY.md](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/SECURITY.md) describes.
