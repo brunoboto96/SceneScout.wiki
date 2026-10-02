@@ -1,5 +1,33 @@
 # Start here
 
+## A first look, with nothing set up
+
+All it takes is Node 20 or newer and the address of an app you are allowed to test, on your machine or deployed:
+
+```bash
+npx -y scenescout http://localhost:3000
+```
+
+No model, no API key, no MCP client and no setup step:
+
+1. **The browser, if it is missing.** It downloads the headless Chromium build once (about 200 MB) and changes nothing else on the machine: no skill, no MCP server registration, no command on your PATH.
+2. **A look that sends nothing.** It runs in `observe` mode, so nothing but reads leaves the page, signing in and refreshing a token apart. It visits the start page and the pages it finds by following links, up to 20 pages and starting none after 3 minutes, and measures each one by the [check rules](Configuration-reference#check-rules): failed requests, uncaught errors, dead ends, controls covered or out of reach, fields with no label, contrast and more. It fills in no form and reads nothing from the folder it runs in.
+3. **A report.** It writes `scenescout-report/report.md` (and `check.json`) in the current folder, then prints a summary that opens with the three issues to look at first. It writes only into a `scenescout-report/` that is new, empty or an earlier first look's; any other folder of that name is left alone, and `--out` names another. On the demo app below:
+
+```text
+Look at these first:
+  1. [medium] Request failed with a client error: GET /img/weekly-chart.png → HTTP 404 (on /)
+  2. [medium] Dead end: /reports-scheduled.html: 0 controls (on /reports-scheduled.html)
+  3. [medium] Control covered by pinned chrome: button "Save notes" is COVERED by pinned chrome [order-stickybar] at this scroll position — a click aimed at it lands on that element instead (on /order.html?id=1042)
+
+12 pages looked at in 12 s in observe mode: 0 high · 6 medium · 2 low · 5 worth a look, never counted.
+Report: scenescout-report/report.md
+```
+
+The three are chosen by severity, then by how many pages show the issue, and one failure seen several ways takes one of the three places: a missing image is a failed request, a broken image and the browser's console line about it. The counts and the report list every issue, the pages it looked at and what it found but did not reach. It exits 0 whatever it finds, because it is a look and not a gate, and 2 when the address cannot be reached or the report cannot be written. After the address, `--max-routes` and `--max-minutes` raise the limits, and `--mode read-only` lets through the plain POSTs a page sends as it loads ([its options](Configuration-reference#scenescout-url)).
+
+A first look only opens pages. Everything below is the full setup: your coding agent drives SceneScout to click, fill forms, compare roles and remember what it learned, and [`scenescout check`](Ways-to-use-it#scenescout-check-a-gate-in-ci) gates pull requests with the same measurements.
+
 ## What SceneScout is
 
 SceneScout tests a running web app the way an exploratory tester does: it opens pages, clicks, fills forms, compares roles and writes down what is wrong. It does this as an MCP server, so the thinking is done by the coding agent you already use and pay for. The engine itself contains no language model.
@@ -11,7 +39,7 @@ your agent  ──MCP──▶  SceneScout engine  ──▶  a real browser on 
 
 What the engine adds to an agent with a browser:
 
-- **A structured view instead of screenshots.** A snapshot lists every element with its role, name and layout box. Overlapping controls, a button pushed off-screen or an image that failed to load are computed from the page, not guessed from pixels.
+- **A structured view instead of screenshots.** A snapshot lists every element with its role, name, state (pressed, selected, checked, expanded) and layout box, what the page announces in its alert and status regions, and a line on what the main area holds. Overlapping controls, a button pushed off-screen or an image that failed to load are computed from the page, not guessed from pixels.
 - **Checks after every action.** Console errors, uncaught exceptions, failed requests and HTTP errors are reported with each tool result, along with checks for a page that contradicts the server (an empty list after a refused request, "Saved" after a refused save).
 - **A write policy on the network.** By default nothing existing is changed or deleted, whatever the agent clicks. See the [safety model](Safety-model).
 - **Memory across runs.** Pages, findings and notes are kept in `.scenescout/` in the project, so the next run starts from what the last one learned.
@@ -72,7 +100,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -119,7 +147,7 @@ The level is a contract that `scout_report` enforces for what the engine can see
 - **Role capability matrix**: which role could reach what, on a run with more than one role.
 - **Pace and lane calibration**: on a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed.
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.14.1/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/examples/report.md) is a complete report from the demo app.
 
 Findings stay in `.scenescout/memory.json`. The next run skips states already covered, deduplicates findings on their evidence and lists older findings as an index; `scout_report {history: "full"}` prints every one in full. `.scenescout/` writes its own `.gitignore`, so a `git add -A` in the project does not pick it up.
 
