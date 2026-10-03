@@ -16,6 +16,7 @@ An option takes its value after a space or an equals sign: `--fail-on high` or `
 | `scenescout check <url>` | The deterministic check; exit 0 passed, 1 failed the gate, 2 could not run |
 | `scenescout ci <url>` | An unattended exploratory run driven by a model's API; exit 0 ran, 2 could not run |
 | `scenescout login <url> --role <name>` | Saves a sign-in as a role's profile; exit 0 saved, 1 not |
+| `scenescout export --to <tracker>` | Files the project's open findings as GitHub or Jira issues, each once; a dry run unless `--yes`; exit 0 done, 2 could not export |
 | `scenescout status [path]` | What every session of a running engine is doing, as text |
 | `scenescout watch [path]` | Opens the live view in a browser |
 
@@ -73,6 +74,10 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--flow-writes` | `never` | `never` replays flows under observe's rule; `allow` replays them under `--mode` |
 | `--on-refused-step` | `report` | `report` marks a flow whose step was refused "could not run" and exits 2 with every other verdict kept; `stop` exits 2 at that step with no results |
 | `--gate-retests` | `high` | Which still-reproducing re-tested findings fail the gate: `never`, `high` or `all` |
+| `--baseline` | `off` | `compare` pictures each page or element listed in the baselines' `targets.json` and files `visual-change` when one no longer looks like its baseline; `update` writes new baselines ([visual baselines](Ways-to-use-it#visual-baselines)) |
+| `--baselines` | `<project>/.scenescout/baselines` | The folder holding `targets.json` and the baselines. The default is ignored by git; name a folder the project commits to share them |
+| `--baseline-threshold` | `0.1` | The percentage of a picture's pixels that may change before its baseline is not met, 0 to 100; `update` rewrites the baselines past it (and any taken on another operating system). Not 0 by default, so anti-aliasing noise between machines and browser builds does not fail the gate; `0` counts every changed pixel (a colour channel off by more than 8 in 255). A change of size always counts |
+| `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 
 ### `scenescout ci`
 
@@ -85,6 +90,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--max-turns` | `40` | The most model calls |
 | `--max-tokens` | `1500000` | The most tokens, input and output, over the run |
 | `--max-minutes` | `20` | The most minutes of exploration; the report is written after |
+| `--lanes` | `1` | Model loops that explore at once, each in its own browser and part of the app, sharing the three caps above; at most `8` |
 | `--price-in` | the built-in price | US dollars per million input tokens, for the cost estimate |
 | `--price-cached-in` | the built-in price, else `--price-in` | US dollars per million cached input tokens |
 | `--price-out` | the built-in price | US dollars per million output tokens |
@@ -101,6 +107,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--nav-timeout-ms` | `20000` | As for `check` |
 | `--project` | the current directory | The project whose `.scenescout/` holds the memory |
 | `--out` | `<project>/.scenescout/ci` | Where the files go |
+| `--sarif-file-anchor` | as for `check` | The repository file each `ci.sarif` result points at |
 
 The API key has no option: it is read from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` only.
 
@@ -111,8 +118,9 @@ The API key has no option: it is read from `ANTHROPIC_API_KEY` or `OPENAI_API_KE
 | `--role` | (required) | The role's name; the profile is saved as `.scenescout/auth/<role>.json` |
 | `--project` | the current directory | The project to save into |
 | `--browser` | `chromium` | `chromium`, `firefox` or `webkit` |
+| `--save` | `auto` | The window: `auto` saves once it sees the sign-in finish, or on Enter; `enter` saves on Enter only. Not with `--script` |
 | `--script` | off | Sign in headless from the environment instead of in a visible window (for CI) |
-| `--success-url` | none | With `--script`: what the URL's path contains once signed in, or an absolute URL it starts with |
+| `--success-url` | none | What the URL's path contains once signed in, or an absolute URL it starts with. In the window, it replaces looking for a new session |
 | `--success-selector` | none | With `--script`: a CSS selector visible only when signed in |
 | `--username-selector` | found by the rules | With `--script`: the username field |
 | `--password-selector` | found by the rules | With `--script`: the password field |
@@ -120,7 +128,32 @@ The API key has no option: it is read from `ANTHROPIC_API_KEY` or `OPENAI_API_KE
 | `--submit-selector` | found by the rules | With `--script`: the button that moves the form on |
 | `--timeout` | `60` | With `--script`: seconds the whole sign-in may take, 5 to 600 |
 
-Each `--script` option can also come from an environment variable, below; the option wins.
+Each `--script` option can also come from an environment variable, below; the option wins. The window reads `--success-url` from the option only.
+
+### `scenescout export`
+
+| Option | Default | |
+|---|---|---|
+| `--to` | (required) | `github` or `jira` |
+| `--repo` | (required for `github`) | The repository the issues go to, as `owner/name` |
+| `--jira-url` | `JIRA_BASE_URL` | The Jira Cloud site, such as `https://your-site.atlassian.net`. Must be https, or plain http to `127.0.0.1`, `localhost` or `[::1]`, with no credentials, query or fragment |
+| `--jira-project` | `JIRA_PROJECT_KEY` | The Jira project's key, such as `QA` |
+| `--jira-issue-type` | `Bug` | The Jira issue type to create; also from `JIRA_ISSUE_TYPE` |
+| `--jira-link-type` | `Relates` | The issue link type from a Jira issue to each ticket whose acceptance criterion the finding fails (`scout_criterion`), when the ticket's id is a Jira key. `none` links nothing; also from `JIRA_LINK_TYPE` |
+| `--jira-update` | `on` | `on` brings each open Jira issue filed earlier up to date: its summary and description while nobody has edited them in Jira since, and the picture, frames and ticket links it lacks. `off` only lists it |
+| `--project` | the current directory | The project whose `.scenescout/memory.json` holds the findings |
+| `--min-severity` | `low` | The least severe finding to file: `high`, `medium` or `low` |
+| `--only` | every finding the other options let through | Only these finding ids, comma-separated |
+| `--max-issues` | `20` | The most issues one export files, 1 to 100. The next export files the rest |
+| `--severity-map` | labels `severity: high`, `severity: medium` and `severity: low` on GitHub; priorities `High`, `Medium` and `Low` in Jira | What each severity becomes, as `high=…,medium=…,low=…`. A severity left out keeps its default, an empty name sets none, and `none` sets none at all |
+| `--labels` | none | Labels added to every issue, comma-separated, at most 10. Jira labels cannot hold a space |
+| `--screenshots` | `on` | `off` leaves the finding's picture and the run's frames out: Jira attaches them, GitHub names them |
+| `--refile-closed` | off | File a finding again when the issue carrying its marker is closed. Off, an issue open or closed counts as filed, so a won't-fix is not filed again |
+| `--include-worth-a-look` | off | Export worth-a-look findings as well as defects |
+| `--dry-run` | on, unless `--yes` | List what would be filed and send nothing but reads. Given only to say so |
+| `--yes` | off | File the issues |
+
+Every issue carries the `scenescout` label, which a later export lists issues by, and a marker with the finding's id. Credentials have no option: they are read from `GH_TOKEN` or `GITHUB_TOKEN`, or from `JIRA_EMAIL` and `JIRA_API_TOKEN`, only.
 
 ### `scenescout watch`
 
@@ -167,6 +200,7 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | `clipped-text` | low | Text clipped |
 | `image-aspect` | low | Image distorted |
 | `flow-step-failed` | high | Saved flow broke |
+| `visual-change` | high | Differs from its visual baseline (only with `--baseline`) |
 | `off-grid-spacing` | worth a look | Spacing off a 4px grid |
 | `indistinct-link` | worth a look | Link styled like body text |
 | `scrolled-out-controls` | worth a look | Controls scrolled out of view sideways |
@@ -176,10 +210,27 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | Variable | Read by | |
 |---|---|---|
 | `SCENESCOUT_BROWSER` | the server, `check`, `ci`, `login`, `doctor` | The default browser: `chromium` (default), `firefox` or `webkit` |
+| `SCENESCOUT_BROWSER_DOWNLOAD` | the server | Whether an attach downloads the browser build it needs when it is missing: `auto` (default) downloads it once, except in CI, where `CI` or `GITHUB_ACTIONS` is set; `on` downloads in CI too; `off` never downloads and names the command to run instead |
 | `SCENESCOUT_ACTION_TIMEOUT_MS` | the server, `check`, `ci`, `login`, a first look | How long one action may take, 1000 to 120000 (default 5000). An option wins over it |
 | `SCENESCOUT_NAV_TIMEOUT_MS` | the server, `check`, `ci`, `login`, a first look | How long a page may take to load, 1000 to 300000 (default 20000; 15000 per crawled route). An option wins over it |
 | `SCENESCOUT_LIVE` | the server | `off` keeps the live view closed |
+| `SCENESCOUT_OPEN` | the server | What opens in the default browser: `live` (the live view, on attach), `report` (`report.html`, when `scout_report` writes it), `both` or `none`. Unset: `both` on a local desktop session, headed or headless; `none` in CI, over SSH, or on Linux with no display. `none` for a developer who wants no tabs. A `scout_attach` `open` wins over it. `ci` runs its server with `none` unless this is set |
+| `SSH_CONNECTION` | the server | Set by SSH; nothing opens in a browser by default over SSH |
+| `SSH_TTY` | the server | Set by SSH, as `SSH_CONNECTION` |
+| `DISPLAY` | the server | On Linux and other Unix systems, with neither this nor `WAYLAND_DISPLAY` set there is no display, and nothing opens in a browser by default |
+| `WAYLAND_DISPLAY` | the server | As `DISPLAY` |
 | `SCENESCOUT_REFRESH_BROKER` | the server | `off` turns off the refresh broker for role sessions |
+| `SCENESCOUT_EVIDENCE` | the server | What happens to the picture each finding is filed with: `inline` (kept, in `report.html`, and returned in the `scout_finding` result), `file` (kept and in the report only) or `off`. Default `inline`, or `file` in a CI job. A `scout_attach` `evidence` wins over it |
+| `SCENESCOUT_EVIDENCE_MAX_PX` | the server | The longest side of a finding's picture, in pixels, 160 to 2000 (default 800). A larger picture is shrunk to fit |
+| `SCENESCOUT_EVIDENCE_MAX_KB` | the server | The most a finding's picture may take, in kilobytes, 16 to 2048 (default 200). A larger one is shrunk until it fits |
+| `SCENESCOUT_EVIDENCE_INLINE` | the server | How many pictures one session returns in its `scout_finding` results, 0 to 500 (default 10). Later ones are still kept and in the report |
+| `SCENESCOUT_RECORD` | the server | `on` keeps a frame after every action in every session, for teams that want each QA run recorded; `off` (default) does not. A `scout_attach` `record` wins over it |
+| `CI` | the server | Set by CI services. When it is set (and not empty, `false` or `0`), finding pictures default to `file`, nothing opens in a browser by default, and an attach does not download a missing browser unless `SCENESCOUT_BROWSER_DOWNLOAD=on` |
+| `GITHUB_ACTIONS` | the server | Set by GitHub Actions. `true` counts as a CI job, as `CI` does |
+| `SCENESCOUT_READ_POSTS` | the server, `check`, `ci`, a first look | POST endpoints that only read, let out in `observe`: entries such as `POST /api/search`, separated by commas or new lines. Unset: none. A `scout_attach` `readPosts` wins over it |
+| `SCENESCOUT_PROJECTS_DIR` | the server | The absolute folder that holds one folder per tested site, for an attach with no `projectPath` and a client with no workspace folder. Default: `SceneScout` in the documents folder (`~/Documents` on macOS, `%USERPROFILE%\Documents` on Windows, `XDG_DOCUMENTS_DIR` else `~/Documents` on Linux). `off` makes `projectPath` required. A `scout_attach` `projectPath` wins over it |
+| `USERPROFILE` | the server | Windows: the folder whose `Documents` holds the default `SceneScout` folder |
+| `XDG_DOCUMENTS_DIR` | the server | Linux: the documents folder that holds the default `SceneScout` folder, read before `~/.config/user-dirs.dirs` |
 | `SCENESCOUT_DEDUP` | the server | `judge` asks a model, with a key below, whether a filing the dedup rule keeps apart from everything recorded is one of the open findings on its page; `rule` (default) does not. A `scout_attach` `dedup` wins over it |
 | `SCENESCOUT_DEDUP_PROVIDER` | the server | `anthropic` or `openai`: which key the dedup judge uses when both are set |
 | `ANTHROPIC_API_KEY` | `ci`; the server with the dedup judge on | The Anthropic key. The only way to give one |
@@ -194,8 +245,22 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | `SCENESCOUT_LOGIN_PASSWORD_SELECTOR` | `login --script` | As `--password-selector` |
 | `SCENESCOUT_LOGIN_OTP_SELECTOR` | `login --script` | As `--otp-selector` |
 | `SCENESCOUT_LOGIN_SUBMIT_SELECTOR` | `login --script` | As `--submit-selector` |
+| `GH_TOKEN` | `export --to github` | The GitHub token, read before `GITHUB_TOKEN`. It must be able to create issues in the repository, and its account to set labels there |
+| `GITHUB_TOKEN` | `export --to github` | The GitHub token, when `GH_TOKEN` is not set |
+| `GITHUB_API_URL` | `export --to github` | The GitHub API's address, for GitHub Enterprise Server (such as `https://github.example.com/api/v3`). Default `https://api.github.com`; GitHub Actions sets it. The same rules as `--jira-url` |
+| `JIRA_EMAIL` | `export --to jira` | The email address of the Atlassian account the API token belongs to |
+| `JIRA_API_TOKEN` | `export --to jira` | The Atlassian API token. The only way to give one |
+| `JIRA_BASE_URL` | `export --to jira` | As `--jira-url` |
+| `JIRA_PROJECT_KEY` | `export --to jira` | As `--jira-project` |
+| `JIRA_ISSUE_TYPE` | `export --to jira` | As `--jira-issue-type` |
+| `JIRA_LINK_TYPE` | `export --to jira` | As `--jira-link-type` |
 | `CLAUDE_CONFIG_DIR` | `install`, `doctor` | Where Claude Code keeps its configuration; the skill goes into its `skills/` folder. Default `~/.claude` |
+| `APPDATA` | `doctor` | On Windows, where Claude Desktop keeps its installed extensions (`Claude\Claude Extensions` inside it). Set by Windows |
+| `LOCALAPPDATA` | `doctor` | On Windows, where the Microsoft Store build of Claude Desktop keeps its data (`Packages\Claude_…`). Set by Windows |
+| `XDG_CONFIG_HOME` | `doctor` | On Linux, the configuration folder searched for Claude Desktop's extensions. Default `~/.config` |
 | `GITHUB_STEP_SUMMARY` | `check`, `ci` | Set by GitHub Actions; the report or summary is appended to it |
+| `GITHUB_WORKFLOW_REF` | `check`, `ci` | Set by GitHub Actions; with no `--sarif-file-anchor`, its workflow file is the file SARIF results point at |
+| `GITHUB_WORKSPACE` | `check`, `ci` | Set by GitHub Actions; the repository root that SARIF file paths are relative to |
 
 Variables the server reads belong in the MCP client's configuration for the server (an `env` entry), not only in your shell.
 
@@ -226,12 +291,16 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `flow-writes` | empty | As `--flow-writes` |
 | `on-refused-step` | empty | As `--on-refused-step` |
 | `gate-retests` | empty | As `--gate-retests` |
+| `baseline` | empty | As `--baseline` |
+| `baselines` | empty | As `--baselines`, relative to `working-directory` |
+| `baseline-threshold` | empty | As `--baseline-threshold` |
+| `sarif-file-anchor` | empty | As `--sarif-file-anchor`, relative to the repository root; empty means the workflow file that is running |
 | `working-directory` | `.` | Where the check runs; other relative paths are resolved from here |
 | `version` | empty | The scenescout npm version to run; empty means the version of the action's ref |
 | `cli` | empty | A built `dist/cli.js` to run instead of the npm package, for testing the action itself |
 | `node-version` | `24` | Installed only when the runner has no Node 20 or newer |
 | `install-deps` | `true` | On Linux, install the browser's system libraries with `sudo` |
-| `upload-artifact` | `true` | Keep the three files as an artifact |
+| `upload-artifact` | `true` | Keep the three files as an artifact, with the pictures of any visual baseline not met |
 | `artifact-name` | empty | Empty means `scenescout-check-<job id>`; give each matrix cell its own |
 | `upload-sarif` | `false` | Upload `check.sarif` to code scanning; needs `security-events: write` |
 
@@ -249,6 +318,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `max-turns` | empty | As `--max-turns` |
 | `max-tokens` | empty | As `--max-tokens` |
 | `max-minutes` | empty | As `--max-minutes` |
+| `lanes` | empty | As `--lanes` |
 | `price-in` | empty | As `--price-in` |
 | `price-cached-in` | empty | As `--price-cached-in` |
 | `price-out` | empty | As `--price-out` |
@@ -259,6 +329,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `show` | empty | As `--show` |
 | `compare-url` | empty | As `--compare-url` |
 | `dedup` | empty | As `--dedup`; empty means `judge` |
+| `sarif-file-anchor` | empty | As `--sarif-file-anchor`, relative to the repository root; empty means the workflow file that is running |
 | `storage-state` | empty | As `--storage-state`, relative to `working-directory` |
 | `browser` | `chromium` | As `--browser` |
 | `action-timeout-ms` | empty | As `--action-timeout-ms` |
@@ -277,7 +348,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
@@ -315,6 +386,19 @@ Set under Settings → Secrets and variables → Actions. All optional.
 | `SCENESCOUT_QA_TEAM_TOKEN` | secret | none | Reads team membership; passed to the gate job only |
 | `OPENAI_API_KEY` | secret | (required) | The model key, in the template; use `ANTHROPIC_API_KEY` in the `qa` job instead for Anthropic |
 
+## `scout_login` options
+
+What an agent passes to open a sign-in window from the conversation ([Signing in](Signing-in#from-a-conversation)).
+
+| Option | Default | |
+|---|---|---|
+| `url` | (required) | Where to sign in: the app's address or its sign-in page |
+| `role` | (required) | The name the sign-in is saved under |
+| `projectPath` | as for `scout_attach` | The project's absolute path; the sign-in is saved in its `.scenescout/auth/`. Left out, the folder an attach with no `projectPath` uses for the same site, named in the result, so a login and the attach after it agree |
+| `browser` | `SCENESCOUT_BROWSER`, else `chromium` | `chromium`, `firefox` or `webkit` |
+| `successUrl` | none | As `--success-url` |
+| `waitSeconds` | `120` | How long one call waits before returning with the window still open, 1 to 600 |
+
 ## `scout_attach` options
 
 What an agent can pass when it attaches a session. You rarely set these by hand; ask for the behaviour in words and the agent passes them.
@@ -322,7 +406,7 @@ What an agent can pass when it attaches a session. You rarely set these by hand;
 | Option | Default | |
 |---|---|---|
 | `url` | (required) | The app's base URL |
-| `projectPath` | (required) | The project's absolute path; `.scenescout/` lives here |
+| `projectPath` | the client's workspace folder, else a folder for the site | The project's absolute path; `.scenescout/` lives here. Given, it always wins. Left out, a client that offers a workspace folder gets that; otherwise each tested site gets its own folder under `SCENESCOUT_PROJECTS_DIR`, by default `Documents/SceneScout/<host>/` (`localhost-3000` for `http://localhost:3000`), created on first use and named in the attach's result. That default is refused when it would sit inside a git repository below your home folder; a home folder that is itself a repository does not count |
 | `role` | none | Sign in with the login saved for this role. Not with `storageStatePath` |
 | `storageStatePath` | none | A Playwright storage-state file. Not with `role` |
 | `mode` | `read-only` | `observe`, `read-only`, `safe-write` or `destructive` ([Safety model](Safety-model)) |
@@ -335,7 +419,10 @@ What an agent can pass when it attaches a session. You rarely set these by hand;
 | `task` | a placeholder | What the session is doing right now |
 | `paceMs` | `0` | A floor between actions, 0 to 60000 |
 | `trustedEmbeds` | none | Origins of embedded frames whose writes may go out, in `safe-write` only |
-| `record` | `false` | Keep a frame after every action and write `report.html` |
+| `record` | `SCENESCOUT_RECORD`, else `false` | Keep a frame after every action and show it beside each step in `report.html` |
+| `evidence` | `SCENESCOUT_EVIDENCE`, else `inline` (`file` in a CI job) | What happens to the picture each finding is filed with: `inline` keeps it, shows it in `report.html` and returns it in the `scout_finding` result; `file` keeps it and shows it in the report; `off` takes none |
+| `readPosts` | `SCENESCOUT_READ_POSTS`, else none | POST endpoints that only read (`"POST /api/search"`, `"POST https://api.example.com/query"`), let out in `observe` only. Exact paths, `*` for one path segment, at most 20 ([Safety model](Safety-model#post-endpoints-that-only-read)) |
 | `actionTimeoutMs` | `SCENESCOUT_ACTION_TIMEOUT_MS`, else `5000` | 1000 to 120000 |
 | `navTimeoutMs` | `SCENESCOUT_NAV_TIMEOUT_MS`, else `20000` | 1000 to 300000 |
 | `dedup` | `SCENESCOUT_DEDUP`, else `rule` | `judge` asks a model whether a filing the rule keeps apart from everything recorded is one of the open findings on its page; it needs a key in the server's environment and sends the findings' titles, categories and evidence, and the page's path, to the provider. For the whole run |
+| `open` | `SCENESCOUT_OPEN`, else by context | `live`, `report`, `both` or `none`: open the live view on this attach and `report.html` when `scout_report` writes it. Unset, both open on a local desktop session, headed or headless, and nothing opens in CI, over SSH, or on Linux with no display |

@@ -67,11 +67,17 @@ npx -y scenescout install --client cursor     # or vscode, codex, gemini, copilo
 /plugin install scenescout@scenescout-marketplace
 ```
 
-Then download the browser once with `npx -y scenescout install --browser-only`. The command becomes `/scenescout:scenescout`.
+Then start a new chat to use SceneScout; the test browser downloads on first use (to have it ready beforehand: `npx -y scenescout install --browser-only`). The command becomes `/scenescout:scenescout`.
+
+### As a Claude Desktop extension
+
+Download `scenescout-X.Y.Z.mcpb` from the [latest release](https://github.com/brunoboto96/SceneScout/releases/latest) and open it, or in Claude Desktop choose Settings > Extensions > Advanced settings > Install Extension and pick the file. It is ready as soon as it is installed: start a new chat and ask *"Use SceneScout to test http://localhost:3000"*. Tell it which folder to keep its notes and report in, for example a new folder in Documents.
+
+The extension carries the engine, and the test browser downloads on first use: the first test says "Getting the test browser ready", downloads it once (about 200 MB) and carries on. No terminal step is needed. If the download fails, SceneScout says why and gives the command to run by hand, `npx -y scenescout install --browser-only`. `npx -y scenescout doctor` recognises the extension and checks it.
 
 ### A client that `install` does not know
 
-Run `npx -y scenescout install --browser-only`, then add a stdio server to the client's configuration whose command is `npx -y scenescout serve`. Most clients accept this shape:
+Add a stdio server to the client's configuration whose command is `npx -y scenescout serve`. Most clients accept this shape (the first test downloads the browser it drives, once; `npx -y scenescout install --browser-only` does it beforehand):
 
 ```json
 {
@@ -88,7 +94,7 @@ npx -y scenescout doctor            # Claude Code: node, build, browser, skill, 
 npx -y scenescout doctor --engine   # any other client: node, build, browser
 ```
 
-Every line should be a tick; any other line prints the command that fixes it. Then start a new session in your client so it loads the tools.
+Every line should be a tick; any other line prints the command that fixes it. With the Claude Desktop extension installed, `doctor` also checks the extension, and does not ask for the Claude Code skill or registration unless you have set those up too. Then start a new chat in your client.
 
 ## A first run against the demo app
 
@@ -100,7 +106,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -118,9 +124,9 @@ What happens next, in order:
 
 1. **Scan.** `scout_scan` reads the project: framework, routes found in the source, saved logins. The demo is plain HTML, so it finds no framework and the route list is built from links instead.
 2. **Attach.** `scout_attach` opens a browser in a write mode (`read-only` for a local app). Its result has a `Live view:` line with an address; the agent passes it on to you.
-3. **Crawl.** `scout_crawl` visits every known route in one call and reports each one's status, element count and problems.
+3. **Crawl.** `scout_crawl` visits every known route in one call and reports each one's status, element count and problems. A route that landed on another page is marked `REDIRECTED`, and a path crawled by name that answers as a page joins the route list.
 4. **Investigate.** The agent follows up on what the crawl flagged: it navigates, snapshots, reproduces, and files each defect with `scout_finding`.
-5. **Measure.** `scout_design_audit` scores representative pages; `scout_journey` measures how many steps a task takes and whether the user had to backtrack.
+5. **Measure.** `scout_design_audit` scores representative pages; `scout_journey` measures how many steps a task takes, how long it took while being worked on (pauses over 30 seconds are left out and counted), and whether the user had to backtrack.
 6. **Report.** `scout_report` checks the level's contract and writes `.scenescout/report.md`.
 
 A `medium` run is sized at around 150 actions. On the demo it typically finds the 500 behind the Archived filter, the badge covering a button, the double-click that creates two orders and the approve endpoint that accepts a clerk, among others; how many of the planted defects a run finds varies from run to run, which is what [Measuring it](Measuring-it) is about.
@@ -137,9 +143,16 @@ The level is a contract that `scout_report` enforces for what the engine can see
 
 ## Reading the report
 
-`.scenescout/report.md` is written worst first:
+`.scenescout/report.md` and `report.html` open **In plain words**, for anyone who does not read request signatures: a short summary, then each problem this run found, worst first, with its impact (blocks users, annoying or cosmetic), the steps that led to it, what was expected, what happened and, when there is one, a picture of the page. Each problem keeps its technical detail (id, category, evidence, route) folded beneath it, one click away.
+
+When the run was given tickets, the plain section answers them before listing the problems: for each ticket, every acceptance criterion as passed, failed or not tested. A failed criterion names the problems that show it, with their pictures; one not tested says why (the account used could not reach it, the run was only allowed to look, or it was outside what the run could check). A verdict the agent was not sure of is marked unsure.
+
+`scout_report {report}` chooses which parts a report carries: `both` (default) the plain section and then the technical report, `qa` the plain section alone, `dev` the technical report alone. It applies to the files `scout_report` writes; the live view's report always shows both.
+
+The technical report follows, worst first:
 
 - **Summary**: open findings, route coverage, design audits, oracle violations, and how many errors the write policy itself caused (these are not counted as the app's).
+- **Acceptance criteria**: on a run given tickets, each criterion's verdict with the confidence the agent stated, the ids of the findings it linked, its reason and the sessions that judged it.
 - **Page quality scores**: 0 to 100 per audited route, for accessibility, craft, consistency and task clarity, worst first.
 - **Gap ledger**: what was not tested. Treat it as the honest limit of the run, not as noise.
 - **Findings**: each with a severity, category, the evidence as a machine signature (`GET /api/orders?status=archived → HTTP 500`), where it happened, a repro trace of the last actions and a Playwright regression-test skeleton.
@@ -147,7 +160,9 @@ The level is a contract that `scout_report` enforces for what the engine can see
 - **Role capability matrix**: which role could reach what, on a run with more than one role.
 - **Pace and lane calibration**: on a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed.
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/examples/report.md) is a complete report from the demo app.
+
+Each finding is filed with a picture of what it is about: the element the agent names, with a margin around it, or the page as it was. The picture is kept in `.scenescout/recordings/`, shown under the finding in `.scenescout/report.html`, and returned with the agent's `scout_finding` result, so a chat client shows the evidence as it is filed. Pictures are held to 800 pixels on their longer side and 200 KB, and a session returns the first 10 in the conversation; later ones are kept and in the report. `scout_attach {evidence: "file"}` keeps them out of the conversation, `{evidence: "off"}` takes none, and a CI job keeps them on file by default. The [configuration reference](Configuration-reference#environment-variables) has the settings. A picture shows whatever the page showed, and the engine's secret redaction reads text, not pixels: on a page that displays secrets, turn pictures off.
 
 Findings stay in `.scenescout/memory.json`. The next run skips states already covered, deduplicates findings on their evidence and lists older findings as an index; `scout_report {history: "full"}` prints every one in full. `.scenescout/` writes its own `.gitignore`, so a `git add -A` in the project does not pick it up.
 
@@ -162,7 +177,9 @@ scenescout status           # the same information as text
 
 The page is served on `127.0.0.1` only, behind a token that changes on each start, and answers `GET` and nothing else. No frame it shows is written to disk. `SCENESCOUT_LIVE=off` in the server's environment keeps it closed.
 
-To keep a copy of the run, ask for a recording (`Use SceneScout to test … and record the run`, or `scout_attach {record: true}`). The engine then keeps a frame after every action, and `scout_report` also writes `.scenescout/report.html`: one self-contained page with the report, the screenshots around each finding and each session's trail. Recording is off by default because frames are pictures of the app, which the engine's secret redaction cannot read.
+On a desktop, the engine also opens the live view in your default browser as a session attaches, and the report when `scout_report` writes it, whether or not the browser window is shown. In CI, over SSH, or on Linux with no display, nothing opens. To choose yourself, set `SCENESCOUT_OPEN` to `live`, `report`, `both` or `none` in the server's environment (`none` if you want no tabs), or ask the agent (`scout_attach {open: "none"}`). Opening the page changes nothing about who can reach it.
+
+To keep a copy of the whole run, ask for a recording (`Use SceneScout to test … and record the run`, or `scout_attach {record: true}`). The engine then keeps a frame after every action, and `.scenescout/report.html`, the self-contained page `scout_report` writes beside the report, shows the screenshots around each finding and each session's trail. Recording is off by default because frames are pictures of the app, which the engine's secret redaction cannot read. A team that wants every QA run recorded sets `SCENESCOUT_RECORD=on` in the server's environment once.
 
 ## Next
 

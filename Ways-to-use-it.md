@@ -11,6 +11,8 @@ SceneScout has six ways in. They share one engine and one write policy, and all 
 | [`scenescout ci`](#scenescout-ci-an-unattended-exploratory-run) | A model through its API | An API key | No | Exploration on a schedule or on pushes |
 | [`/scenescout qa`](#scenescout-qa-on-a-pull-request) | A model, started by a PR comment | An API key | No | An on-demand review of a PR's preview deployment |
 
+After a run that files findings (any of these but `scenescout check`, which files none), `scenescout export` files them as GitHub or Jira issues, each once: [Filing findings as issues](#filing-findings-as-issues).
+
 ## An interactive run
 
 Open your agent in the project and ask in plain words, or use the skill's flags in Claude Code:
@@ -25,7 +27,27 @@ Use SceneScout to test http://localhost:3000 as the admin role, focusing on chec
 | `--level minimal`, `medium` or `extensive` | The completion contract ([levels](Start-here#levels)) |
 | `--url <app>` | Where the app runs |
 | `--role <name or path>` | Who to test as: a login saved with `scenescout login`, a storage state the scan found, or a path to a Playwright storage-state file ([Signing in](Signing-in)) |
-| `--observe`, `--safe-write`, `--allow-destructive` | A write mode other than the default ([Safety model](Safety-model)) |
+| `--focus <text>` | What to check: a ticket or a sentence. It becomes the session's objective |
+| `--observe`, `--read-only`, `--safe-write`, `--allow-destructive` | The write mode, in place of the one the agent would choose ([Safety model](Safety-model)) |
+
+### Plain questions instead of flags
+
+Invoke the skill with no flags (`/scenescout`, or the `explore` prompt with no arguments in another client) and the agent asks four questions before it starts:
+
+1. What is the address of the site?
+2. Do you need to sign in to use it? If so, how: Google or Microsoft single sign-on, an email and password, or a one-time code?
+3. What should I check? Upload or paste the tickets, or describe it in a sentence. Say "everything" to look at the whole site.
+4. Does the site hold real data, such as real customers, orders or records?
+
+| Answer | What it sets |
+|---|---|
+| The address | The URL the session attaches to |
+| A way of signing in | A browser window opens, you sign in as you normally would, and the session attaches with the saved login (role `user`). No sign-in: the session attaches signed out |
+| Tickets or a description | The session's objective, and the area it keeps to. Tickets are also read for their acceptance criteria, and the report answers each one. "Everything" explores the whole site |
+| Real data: yes, or not sure | `observe`: nothing but `GET` requests leave the page, so nothing is created or changed |
+| Real data: no | `read-only`: ordinary forms are submitted, deletes and other destructive requests are blocked |
+
+You are never asked to choose a write mode. `safe-write` and `destructive` are used only when you ask for them. Any flag skips the questions, and what the flags leave out takes its default.
 
 ### Next to the code, or against a URL
 
@@ -38,10 +60,13 @@ SceneScout needs only a URL, but it does better from inside the app's repository
 
 - **More than one role.** "Test as clerk and manager: the clerk submits an order and the manager approves it." One agent keeps both browsers signed in (`scout_attach {session: "clerk", role: "clerk"}`, then `session: "manager"`) and alternates between them. The report adds a role capability matrix. A button hidden from a role is checked against the server with `scout_request`, so "the clerk cannot approve" is proven by a refusal, not by a missing button.
 - **Keep a flow.** "Save the checkout flow you just walked." The agent writes the steps it used as `.scenescout/flows/checkout.json`, and `scenescout check` replays it on every pull request (below).
+- **Answer the tickets.** "Check these tickets" with the tickets pasted or uploaded. `scout_tickets` reads their acceptance criteria: Given/When/Then scenarios, checklists, numbered or `AC1:` criteria, and lists under an "Acceptance criteria" heading. A ticket with none of these is reported as having no recognisable criteria; nothing is guessed. The agent plans its journeys against the criteria and records each one with `scout_criterion` as passed, failed (naming the findings that show it) or not tested (`no-access`, `observe-blocked` or `out-of-scope`), with its confidence. Which findings show a criterion failing is the agent's judgement, not a match on words. The report answers each ticket in the plain section and lists every verdict with its confidence in the technical one.
 - **Re-test earlier findings.** "The fixes for last week's findings have landed; re-test them." `scout_verify` lists open findings worst route first and records each as gone, still present or changed.
+- **Why a page is empty.** "The list is empty after switching tabs, but the API has data." `scout_network` lists the fetch and XHR requests the page made since it loaded, with status and timing, so a request that failed, one still pending and one that never ran can be told apart. When a response is longer than the 2000 characters `scout_request` returns, `scout_request {select: "stats.open"}` returns one value of the JSON body, and `scout_request {offset: 2000}` the next part.
+- **Sweep independent pages.** "Open every tab of the record page and list what fails." A plan stops at its first new violation, which suits a form whose steps depend on each other. For tabs, filters or pages that do not, the agent passes `scout_run_plan {onViolation: "continue"}`: an error status is listed on its step's line and the next step runs. A failed step, a write-policy refusal or an uncaught error still stops it, and a saved flow always stops.
 - **Show one element.** "Show me the new filter bar." `scout_capture` saves a PNG of that element; it shows, it does not judge.
 - **Slow it down.** "Pause five seconds between actions so I can follow." That is `scout_attach {paceMs: 5000}`, or `scout_session {paceMs: 5000}` mid-run.
-- **Another browser.** "Run the same pass in WebKit." `scout_attach {browser: "webkit"}`, after `npx -y scenescout install --browser-only --browsers webkit`.
+- **Another browser.** "Run the same pass in WebKit." `scout_attach {browser: "webkit"}`; the first such attach downloads WebKit, once.
 - **A phone-sized viewport.** `scout_attach {viewportWidth: 390, viewportHeight: 844}`, then a design audit on the key pages.
 - **Fewer duplicate findings.** "Ask a model whether two findings are the same defect." That is `scout_attach {dedup: "judge"}`, or `SCENESCOUT_DEDUP=judge` in the server's environment, with `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` there too. A filing the rule keeps apart is then compared with the open findings on its page, and each pair's titles, categories and evidence, and the page's path, are sent to that provider. It is off by default.
 
@@ -56,7 +81,7 @@ Use SceneScout to test http://127.0.0.1:4173 with four agents in parallel, one a
 The method the agent follows:
 
 1. The planner attaches, crawls once so route knowledge is complete, and calls `scout_lane_brief {lanes: 4, goal: "…"}`. It splits the routes into whole modules (everything under `/orders` goes to one lane), balances them by route count, and returns for each lane a session name, an objective, the routes it owns, a landing route and the rules every lane follows.
-2. Each lane agent attaches its own session when it starts, files defects with `scout_finding` as it judges them, and hands back one JSON object: the lane report. The instruction for that object comes from `scout_lane_report {lane}`.
+2. Each lane agent attaches its own session when it starts, files defects with `scout_finding` as it judges them, and hands back one JSON object: the lane report. The instruction for that object comes from `scout_lane_report {lane}`. While other sessions share the project, `scout_coverage` shows a lane only the routes it reached, the controls on the pages it saw (not another role's on the same route) and the forms it saw this run; `scout_coverage {scope: "project"}` shows every lane's, tagged with who saw each. A lane that files the same finding again in the same run corrects its own convention and detail, and the "seen in N runs" count does not move. A filing merged into a finding from another page adds that page to the finding's "also seen on" list in the report. Each decision in the lane report can name the finding id `scout_finding` returned for it, so the fold's check for judged defects nobody filed matches it exactly rather than by its evidence.
 3. The planner passes each reply to `scout_lane_report {lane, reply}`, which checks it and folds it, and only then closes that lane's session with `scout_close`. `scout_close` refuses to close a lane whose report has not been accepted, because the lane's decisions are kept against its session.
 4. The planner writes the report. On a parallel run it adds how the run was paced and whether each lane's stated confidence matched what the project filed.
 
@@ -67,7 +92,7 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
 
 ## `scenescout check`: a gate in CI
 
@@ -105,11 +130,59 @@ It writes `report.md`, `check.json` and `check.sarif` to `.scenescout/check/` (o
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#saved-flows) lists every step and target.
 
 **Re-tests.** Open findings in `.scenescout/memory.json` whose evidence is a failed `GET` are re-tested by loading their page, and reported as still reproducing, possibly fixed or not re-tested. By default a finding filed high that still reproduces fails the gate (`--gate-retests high`). The memory is ignored by git unless the project commits it, so re-tests happen where the memory lives.
 
 **SARIF.** `check.sarif` is SARIF 2.1.0. With the GitHub Action, `upload-sarif: true` sends it to code scanning; the job then needs `security-events: write`.
+
+### Visual baselines
+
+A baseline is an approved picture of a page or of one element on it. With `--baseline compare` the check takes the same picture again and compares the two pixel by pixel; with `--baseline update` it writes new baselines. Nothing is pictured unless you ask for it.
+
+1. List what to keep in `targets.json`, in the baselines folder (`.scenescout/baselines/` unless `--baselines` names another):
+
+   ```json
+   {
+     "targets": [
+       { "path": "/" },
+       { "path": "/settings", "element": "testid=profile-card" },
+       { "path": "/orders", "element": "role=button[name=\"New order\"]" }
+     ]
+   }
+   ```
+
+   `element` is `page`, the default (the window from the top of the page), or a target written the way a saved flow writes one: `testid=…`, `text=…`, `label=…` or `role=<role>[name="…"]`. An element's picture is its box and 8px around it.
+2. Take the baselines once: `npx -y scenescout check http://127.0.0.1:3000 --baseline update`. Each baseline is a PNG with a JSON beside it that says how it was taken, under `<browser>/<route>/` in the folder.
+3. Compare on every run with `--baseline compare`.
+
+| What the check finds | What it reports | Gate |
+|---|---|---|
+| The same picture, or one within `--baseline-threshold` (default 0.1%) | It matches, with the share of pixels changed | Passes |
+| More pixels changed than the threshold allows, or a change of size | `visual-change` (high), with the share changed; the baseline, the picture now and a diff with the changed pixels in red go under `visual/` beside the report | Fails at the default `--fail-on high` |
+| The page or element could not be pictured | `visual-change` (high), saying why | Fails |
+| A baseline it cannot use: half there, unreadable, or taken with other settings | `visual-change` (high), saying why; take it again with `--baseline update` | Fails |
+| No baseline yet | Listed, and counted beside the verdict as not compared | Passes |
+
+An intended change is approved by running the check with `--baseline update` and committing what it writes, on the same operating system the check runs on. Nothing else writes a baseline. An update rewrites what compare would not accept and leaves a baseline within `--baseline-threshold` exactly as it was, except one taken on another operating system, which it always replaces: run on a laptop, an update replaces every baseline taken on a Linux runner. Targets are pictured whatever `--paths` says, since each names its own page.
+
+**Where baselines live.** `.scenescout/baselines/` is ignored by git, so baselines kept there stay on the machine that took them. To share them, name a folder the project commits: `--baselines tests/visual` (the action's `baselines` input).
+
+**What keeps a picture repeatable.** Every picture is taken in a 1280×900 window at one picture pixel per CSS pixel, after a fresh page load from a blank page, with the page told to reduce motion, once its fonts have loaded, with CSS animations and transitions stopped before anything is measured and the text caret hidden. Baselines are kept per browser: Chromium's are never compared with WebKit's. An element larger than the window is pictured where it is inside the window, and the report says so.
+
+**Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
+
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+
+### SARIF locations
+
+Code scanning keeps a result only when its location is a file in the repository, so the results in `check.sarif` and `ci.sarif` point at repository files, and the page each one was seen on goes beside the file: in the message, as a logical location of kind `resource`, and in `properties.routes` (`properties.route` in `ci.sarif`).
+
+- An issue a saved flow raised points at that flow's file, relative to the repository root.
+- Anything else points at the anchor: `--sarif-file-anchor <path>` (the action's `sarif-file-anchor` input) when given; else, on GitHub Actions, the workflow file that is running, read from `GITHUB_WORKFLOW_REF`; else `package.json` when the repository has one; else `README.md`.
+- The repository root is `GITHUB_WORKSPACE` when it is set, and the project directory otherwise.
+- The anchor must exist under the repository root. When the option's file or the workflow file is missing, one warning line names it and the next file in that order that exists is used. When none exists, the SARIF is still written, pointing at the first of them, and the warning says code scanning will drop its results. A missing file never stops the run.
+- Alerts keep their identity across runs: the fingerprints come from the evidence, not the location.
 
 ### On GitHub Actions
 
@@ -135,7 +208,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -149,9 +222,10 @@ npx -y scenescout ci http://127.0.0.1:3000
 - **It reports and never gates.** Exit 0 when the run ran, whatever it found; exit 2 when it could not run. Two runs find different things, so a finding is something to read. Gate with `scenescout check`.
 - **Provider.** Chosen by which key is set: the Anthropic Messages API or the OpenAI Responses API. With both set, `--provider` decides. `--model`, `--effort` and `--base-url` (another endpoint implementing the same API) override the defaults.
 - **Caps.** 40 model turns, 1,500,000 tokens and 20 minutes by default (`--max-turns`, `--max-tokens`, `--max-minutes`). The first cap reached ends the exploration; the report is still written and says which cap ended it. `--max-tokens` is the setting that bounds the cost.
+- **Lanes.** `--lanes 4` splits the app between four model loops that explore at once, each in its own browser and its own modules, as [parallel lanes](#parallel-lanes) do. They share the caps above rather than getting them each, so raise `--max-turns` and `--max-tokens` with them: at the defaults each of four lanes gets about ten turns, which found no more than one loop on the benchmark's demo app, while `--lanes 4 --max-turns 160 --max-tokens 6000000` found the most (about 2.3 times one loop's cost; run one at a time per API key). Their findings go into one report.
 - **Mode.** `read-only` by default. `--mode destructive` also needs `--allow-destructive`.
 - **Duplicates.** By default the run's model is also asked, at its lowest effort, whether a finding the dedup rule keeps apart is one already open on the same page, and merges it when it says so. Each pair asked about sends the two findings' titles, categories and evidence, and the page's path, to the provider, and the calls count in the usage. `--dedup rule` turns it off.
-- **Output.** `report.md`, `report.html`, `summary.md`, `ci.json` and `ci.sarif` in `.scenescout/ci/`, with a usage line: turns, tokens, time and an estimated cost.
+- **Output.** `report.md`, `report.html`, `summary.md`, `ci.json` and `ci.sarif` in `.scenescout/ci/`, with a usage line: turns, tokens, time and an estimated cost. Each `ci.sarif` result points at the anchor file described under [SARIF locations](#sarif-locations).
 - **One element instead of a run.** `--show "the Save button"` captures that element as a PNG and does not explore; `--compare-url <url>` captures it on a second deployment too and writes a diff picture.
 
 The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the step's `env` from a secret:
@@ -165,7 +239,7 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
 
 ## `/scenescout qa` on a pull request
 
@@ -173,7 +247,7 @@ An allowed account comments `/scenescout qa` on a pull request, and an unattende
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -203,4 +277,43 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+
+## Filing findings as issues
+
+`scenescout export` turns the project's open findings into issues in GitHub or Jira, where the team already works. It reads `.scenescout/memory.json`, where an interactive run, parallel lanes and `scenescout ci` keep their findings (`scenescout check` only reads it).
+
+```bash
+export GH_TOKEN=…                  # or GITHUB_TOKEN; read from the environment only
+npx -y scenescout export --to github --repo owner/app          # a dry run: lists what it would file
+npx -y scenescout export --to github --repo owner/app --yes    # files it
+```
+
+```bash
+export JIRA_EMAIL=you@example.com JIRA_API_TOKEN=…   # an Atlassian API token, used with the email as basic auth
+npx -y scenescout export --to jira --jira-url https://your-site.atlassian.net --jira-project QA --yes
+```
+
+- **A dry run unless `--yes`.** Without it, the export lists each finding as "would file", "already filed" or "over the cap", and sends the tracker nothing but reads. With no credentials set, a dry run still lists the findings, without checking which are already filed.
+- **Each finding once.** Every issue carries the `scenescout` label and a marker holding the finding's id: an HTML comment in a GitHub issue's description, a last line in a Jira one. Before filing, the export reads the issues with that label, open or closed, and skips each finding whose marker is on one, naming the issue, so a second export of the same run files only what the first left over the cap. A closed issue counts, so a finding closed as won't-fix is not filed again on every export; `--refile-closed` files a finding again when its issue is closed, so that a defect that comes back after its fix gets a new issue. Keep the label and the marker on filed issues: they are how the next export finds them.
+- **The same finding in a later run.** The marker holds the finding's id, which the project's memory keeps from run to run, so a later run's export skips what an earlier one filed. On a CI runner the memory is gone after the job unless the workflow keeps `.scenescout/memory.json` (for example with `actions/cache`); a fresh memory gives the same defect a new id whenever a run words it differently, and so a new issue.
+- **Jira's search can lag.** Jira finds the labelled issues through its search, which can take a little while to show a new issue. Leave a few minutes between two exports to the same Jira project. A create that Jira may have carried out before an error is never sent again in the same export: the next export finds the issue by its marker, or files it if it was not made. GitHub's issue list shows a new issue at once, so there the export looks again straight away.
+- **What goes.** Open defects, worst first. `--min-severity` leaves out the less severe, `--only` names finding ids, and `--include-worth-a-look` adds the worth-a-look observations. One export files at most `--max-issues` (default 20); the next export files the rest.
+- **What an issue says.** The finding's title and description, its severity, category, page and address, the steps that led to it, its machine evidence, and when it was last found. All of that comes from the run, and some of it from the app's own pages, so it is made inert: an `@mention`, a link, a `#123` reference, HTML or Markdown in it is shown as text and does nothing.
+- **Updates in Jira.** A later export brings each open Jira issue it filed up to date rather than filing another: a new summary and description when the finding reads differently (found again, a new picture, a ticket it now fails), and the picture, frames and ticket links the issue lacks. The marker records a revision of the summary and description it wrote, so an issue someone has edited in Jira since (a word, a pasted picture, a mention, a link) keeps their edit, and gets only the files and links it lacks. Pictures and frames are attached under the time they were taken, so a retaken picture or a later run's frame is added beside the earlier one. Priority, labels and everything else set in triage are never changed, a closed issue is left alone, and nothing is removed. An issue filed by an earlier version has no revision and keeps its text. `--jira-update off` only lists filed issues. A rewrite is an edit, so Jira tells the issue's watchers as it does for any other.
+- **Linked to the ticket.** When a run answered tickets (`scout_tickets` and `scout_criterion`) and a finding is what fails a criterion, the issue lists that criterion, and in Jira it is linked to the ticket when the ticket's id is a Jira key such as `PROJ-12`: the issue "relates to" the ticket by default; `--jira-link-type Blocks` makes it block the ticket, and `none` links nothing. A ticket the site does not have is reported, and fails the export as an attachment that could not be made does. On GitHub the criterion is listed, with no link.
+- **Severity.** A label on GitHub (`severity: high`, `severity: medium`, `severity: low`) and a priority in Jira (`High`, `Medium`, `Low`). `--severity-map high=P1,medium=P2,low=P3` renames them, and `--severity-map none` sets none. `--labels` adds labels to every issue.
+- **Screenshots.** The picture `scout_finding` takes of each finding goes first: Jira attaches it and GitHub names it. A run recorded with `scout_attach {record: true}` also keeps a frame of each step. Jira gets as attachments the last three frames, from the session that filed the finding, in the ten minutes before it was last found. GitHub's API cannot upload a file to an issue, and SceneScout hosts nothing, so a GitHub issue names those frames in the run's `.scenescout/` folder instead. A frame that is missing, over 10 MB, outside the recordings folder, or rewritten since by a later run is left out, and so is a picture that is missing, over 10 MB or outside the recordings folder. `--screenshots off` leaves them all out.
+- **Credentials.** From the environment only, and never printed: `GH_TOKEN` or `GITHUB_TOKEN`, or `JIRA_EMAIL` and `JIRA_API_TOKEN` for Jira Cloud. A GitHub token's account must be able to set labels in the repository, since GitHub silently drops the labels of an issue created by an account that cannot; the export stops after such an issue rather than file more it could not find again.
+- **Requests.** Each may take 20 seconds. A rate limit is waited out when it asks for a minute or less, and ends the export when it asks for longer. A read that fails with a server error, a dropped connection or a timeout is retried with backoff. A redirect is refused, so the credentials never go to another address.
+- **Exit code.** 0 when the export filed what it set out to (findings over the cap wait for the next export) or, on a dry run, listed it. 2 when it could not finish, after saying what it filed and updated before it stopped, or when a screenshot could not be attached or a ticket could not be linked.
+
+In a GitHub Actions job, run it as a step after `scenescout ci`, with the job's own token and `issues: write` in the job's `permissions`, and keep the memory between runs so later runs keep their findings' ids:
+
+```yaml
+      - run: npx -y scenescout export --to github --repo "$GITHUB_REPOSITORY" --yes
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).

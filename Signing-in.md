@@ -8,14 +8,38 @@ Most apps worth testing are behind a sign-in. SceneScout never types your passwo
 scenescout login http://localhost:3000 --role admin
 ```
 
-A visible browser opens at the URL. Sign in however the app asks (a password, SSO, a second factor), then come back to the terminal and press **Enter**. The session is saved as `.scenescout/auth/admin.json` in the project. Closing the window or pressing Ctrl+C saves nothing.
+A visible browser opens at the URL. Sign in however the app asks (a password, SSO, a second factor). Once you are signed in, the window saves the session as `.scenescout/auth/admin.json` in the project and closes by itself. Pressing **Enter** in the terminal saves at once. Closing the window or pressing Ctrl+C saves nothing.
 
+- `--save enter` saves on Enter only, as earlier versions did. Use it when the window would close too early or too late for your app.
+- `--success-url <path or URL>` tells the window where signed in is: once a sign-in screen has been seen, it saves when the address's path contains this text, or the address starts with it, and no sign-in field is on the page. Use it when the app keeps its session somewhere the window cannot see.
 - `--project <dir>` saves into another project's `.scenescout/`.
 - `--browser firefox` or `webkit` records in that browser.
 - The file is readable by your account only, and `.scenescout/` keeps itself out of git.
 - The command prints where it saved, how many cookies, origins and databases the profile holds, and how long it will last. It never prints the values.
 
-Then ask the agent to test as that role (`/scenescout --role admin`, or `scout_attach {role: "admin"}`). A role with no saved login is refused with the command to run. Record one login per role you want to compare:
+### How the window knows you are signed in
+
+The window looks at the page twice a second. It saves when all of these hold on two looks in a row at the same address:
+
+- The page is back on the app: the origin you gave, or the same host over `https` or with `www.` when the first page went there. A page on another site, such as a single sign-on provider, is never the end, and neither is a sign-in popup still open on one.
+- The page shows no password or one-time-code field, and its path is not a sign-in path or step (`/login`, `/signin`, `/auth/…`, `/mfa`, `/2fa`, `/verify`, `/challenge`, an account picker).
+- The address is not a return from the provider that the app has yet to finish: a `code` with a `state`, a token in the fragment, or a SAML response.
+- The app holds a session it did not hold when the window opened: a cookie sent to the page, or a `localStorage` or `sessionStorage` entry of its origin, new or changed, whose name or value looks like a session. Anti-forgery tokens, a sign-in's `state` and `nonce`, and analytics cookies do not count.
+- You went through a sign-in screen first: a sign-in field, a sign-in path, or another site. A landing page that sets a cookie when a banner is dismissed is not a sign-in.
+
+The command prints which session it saw appear, by name. Values are never printed.
+
+### From a conversation
+
+An agent can open the same window with `scout_login`, so you never need a terminal:
+
+```
+scout_login { url: "http://localhost:3000/login", role: "admin", projectPath: "/path/to/project" }
+```
+
+`projectPath` is optional, as for `scout_attach`: left out, the sign-in is saved in the folder an attach with no `projectPath` uses for that site, so the attach after it finds it, and the result says which folder that is. The agent tells you a window has opened. You sign in as usual, and the window saves and closes by itself. The call returns once the sign-in is saved, or after `waitSeconds` (default 120) with the window still open. The agent then calls `scout_login` again with the same role to keep waiting. The window closes after 15 minutes without saving if nobody signs in. A window needs a desktop. On a machine with no display, run `scenescout login` where you can see the window.
+
+Then ask the agent to test as that role (`/scenescout --role admin`, or `scout_attach {role: "admin"}`). A role with no saved login is refused with the command to run; when SceneScout chose the project folder itself, the command names it with `--project`, so the login is saved where the next attach looks. Record one login per role you want to compare:
 
 ```bash
 scenescout login http://localhost:3000/signin --role viewer
@@ -48,7 +72,9 @@ A session attached by role that loses its sign-in first re-attaches once from th
 
 Every session of one role starts from one saved login, so they share its refresh token. An app that rotates refresh tokens and treats a second use of a spent one as theft would revoke the whole token family, and sign every session out, the moment two sessions refreshed with the same token.
 
-The refresh broker prevents that for sessions attached by role. When a page is about to send a refresh token from the role's profile, the session takes a lock beside the profile (`.scenescout/auth/<role>.json.lock`, owner-only, taken over if its holder has not touched it in 30 seconds) and re-reads the profile. If another session already rotated the token, it loads that profile and sends the current token instead of the spent one. Once the page has stored the rotated token, the session writes its state back to the profile and releases the lock. Sessions in separate processes share the lock through the file.
+The refresh broker prevents that for sessions attached by role. When a page is about to send a refresh token from the role's profile, the session takes a lock beside the profile (`.scenescout/auth/<role>.json.lock`, owner-only, taken over if its holder has not touched it in 30 seconds) and re-reads the profile. If another session already rotated the token, it loads that profile and sends the current token instead of the spent one. When the refresh is a page navigation, such as a native form post, it loads only the profile's cookies while it holds the navigation, and the rest of the profile at the next refresh a script sends; its write-back then saves the page's cookies and keeps the profile's storage. Once the page has stored the rotated token, the session writes its state back to the profile, keeping the profile's sessionStorage and IndexedDB, and releases the lock. Sessions in separate processes share the lock through the file.
+
+The result of the action during which the broker acted says what it did, counted and without any token: `↻ token refreshed under the role's lock and stored in its profile`, `↻ another session had rotated the role's token; loaded its profile and sent the current one`, `↻ learned 1 endpoint that rotates the role's token; brokered from now on`, or `⚠ a refresh could not be brokered (see the action log)`. A write-back that finishes after its action has returned is reported in the next action's result.
 
 Which requests count as the refresh call: one that carries the role's refresh token in its body, its URL or a header the page set. A refresh token that is only in a cookie does not make a request a refresh by itself, since a cookie scoped to `/` rides on every request the app makes. Such a request counts only when it is a POST, PUT or PATCH to a path whose last one or two segments name a refresh (`/auth/refresh`, `/oauth/token`), or an endpoint the broker has seen rotate the cookie: its response set the refresh cookie to a new token. The broker learns that endpoint for every session of the role through a file beside the profile (`<role>.json.endpoints`, owner-only) and writes the rotation back, and brokers it from then on. Requests for scripts, stylesheets, images and fonts are never held back, and when the broker cannot do its job (the lock cannot be had, the profile cannot be read) the request goes on as the page sent it, with a line in the action log.
 
@@ -107,4 +133,4 @@ Not covered: a sign-in form inside an iframe, a code that is emailed or texted a
 - **No code from a fork's pull request runs with these secrets.** Under `pull_request_target` or `workflow_run` a fork can receive secrets; never check out and run a fork's code in a job that sets them.
 - **The profile stays in the runner's temporary directory and is never uploaded.** `--project "$RUNNER_TEMP/scenescout"` keeps it out of the workspace, so no artifact, cache or `git add` picks it up.
 
-A complete GitHub Actions job is in [signing in from CI](https://github.com/brunoboto96/SceneScout/blob/v3.15.0/docs/ci.md#signing-in-from-ci).
+A complete GitHub Actions job is in [signing in from CI](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#signing-in-from-ci).
