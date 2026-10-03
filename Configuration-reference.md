@@ -1,6 +1,6 @@
 # Configuration reference
 
-Every command-line option, environment variable, GitHub Action input, `/scenescout qa` repository setting and `scout_attach` option, with its default. A test (`guide-test`, and `mcp-check` for `scout_attach`) compares these tables with the code, so an option added or removed in one place and not the other fails the build. `scenescout --help` prints the same options in short.
+Every command-line option, environment variable, GitHub Action input, `/scenescout qa` repository setting, `scout_attach` option and MCP prompt, with its default. A test (`guide-test`, and `mcp-check` for `scout_attach`, `scout_login` and the MCP prompts) compares these tables with the code, so an option added or removed in one place and not the other fails the build. `scenescout --help` prints the same options in short.
 
 An option takes its value after a space or an equals sign: `--fail-on high` or `--fail-on=high`. Relative paths are resolved from the directory the command runs in.
 
@@ -63,6 +63,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--max-routes` | `50` | The most routes to visit, 1 to 150 |
 | `--paths` | every route found | Check only these paths, comma-separated, each starting with `/` |
 | `--ignore` | none | Rules to drop, comma-separated (see [check rules](#check-rules)) |
+| `--ignore-path` | none | Paths to exempt, comma-separated. A path starting with `/` drops every rule on that route; `rule:/path` drops that one rule there. Matched exactly, so a page meant to answer HTTP 500 can be exempted while a 500 on another path still fails the gate |
 | `--storage-state` | none | A Playwright storage-state file, to check while signed in |
 | `--browser` | `chromium` | `chromium`, `firefox` or `webkit` |
 | `--action-timeout-ms` | `5000` | How long one click, keystroke or pick may take, 1000 to 120000 |
@@ -165,7 +166,7 @@ Every issue carries the `scenescout` label, which a later export lists issues by
 
 ### Check rules
 
-What `scenescout check` measures, with each rule's severity. `--ignore` takes these ids.
+What `scenescout check` measures, with each rule's severity. `--ignore` takes these ids, and `--ignore-path` takes one as `rule:/path`.
 
 | Rule | Severity | |
 |---|---|---|
@@ -257,6 +258,7 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | `CLAUDE_CONFIG_DIR` | `install`, `doctor` | Where Claude Code keeps its configuration; the skill goes into its `skills/` folder. Default `~/.claude` |
 | `APPDATA` | `doctor` | On Windows, where Claude Desktop keeps its installed extensions (`Claude\Claude Extensions` inside it). Set by Windows |
 | `LOCALAPPDATA` | `doctor` | On Windows, where the Microsoft Store build of Claude Desktop keeps its data (`Packages\Claude_…`). Set by Windows |
+| `PATHEXT` | `install`, `doctor` | On Windows, the extensions searched when a client command has none of its own, so an npm-installed client is found. Set by Windows |
 | `XDG_CONFIG_HOME` | `doctor` | On Linux, the configuration folder searched for Claude Desktop's extensions. Default `~/.config` |
 | `GITHUB_STEP_SUMMARY` | `check`, `ci` | Set by GitHub Actions; the report or summary is appended to it |
 | `GITHUB_WORKFLOW_REF` | `check`, `ci` | Set by GitHub Actions; with no `--sarif-file-anchor`, its workflow file is the file SARIF results point at |
@@ -280,6 +282,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `max-routes` | empty | As `--max-routes` |
 | `paths` | empty | As `--paths` |
 | `ignore` | empty | As `--ignore` |
+| `ignore-path` | empty | As `--ignore-path` |
 | `storage-state` | empty | As `--storage-state`, relative to `working-directory` |
 | `browser` | `chromium` | As `--browser` |
 | `action-timeout-ms` | empty | As `--action-timeout-ms` |
@@ -348,7 +351,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
@@ -426,3 +429,13 @@ What an agent can pass when it attaches a session. You rarely set these by hand;
 | `navTimeoutMs` | `SCENESCOUT_NAV_TIMEOUT_MS`, else `20000` | 1000 to 300000 |
 | `dedup` | `SCENESCOUT_DEDUP`, else `rule` | `judge` asks a model whether a filing the rule keeps apart from everything recorded is one of the open findings on its page; it needs a key in the server's environment and sends the findings' titles, categories and evidence, and the page's path, to the provider. For the whole run |
 | `open` | `SCENESCOUT_OPEN`, else by context | `live`, `report`, `both` or `none`: open the live view on this attach and `report.html` when `scout_report` writes it. Unset, both open on a local desktop session, headed or headless, and nothing opens in CI, over SSH, or on Linux with no display |
+
+## MCP prompts
+
+Clients that list the server's prompts offer these as commands, beside `scout_playbook` and the tools. None of them takes a password or any other credential. `mcp-check` holds this table to the prompts the server lists.
+
+| Prompt | Arguments | What it asks the agent to do |
+|---|---|---|
+| `explore` | `url` (optional), `level` (optional), `focus` (optional) | Start an exploratory session: load the method, and use whatever of the address, level and focus was given. With no arguments, ask the plain questions first |
+| `live` | none | Return the loopback live-view URL for the current session. Where the host can open a URL, it may open that address |
+| `login` | `role` (required), `url` (optional) | Call `scout_login` for that role and wait the way that tool waits. The person signs in in the window it opens. `url` is the app's address when you have it |

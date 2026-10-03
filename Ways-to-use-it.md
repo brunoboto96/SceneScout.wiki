@@ -49,6 +49,8 @@ Invoke the skill with no flags (`/scenescout`, or the `explore` prompt with no a
 
 You are never asked to choose a write mode. `safe-write` and `destructive` are used only when you ask for them. Any flag skips the questions, and what the flags leave out takes its default.
 
+The same clients list two more prompts. `live` takes nothing and asks the agent for the loopback live-view URL of the current session. `login` takes a role, and the app's address when you have it, and asks the agent to call `scout_login` for that role. Neither takes a password.
+
 ### Next to the code, or against a URL
 
 SceneScout needs only a URL, but it does better from inside the app's repository:
@@ -66,6 +68,7 @@ SceneScout needs only a URL, but it does better from inside the app's repository
 - **Sweep independent pages.** "Open every tab of the record page and list what fails." A plan stops at its first new violation, which suits a form whose steps depend on each other. For tabs, filters or pages that do not, the agent passes `scout_run_plan {onViolation: "continue"}`: an error status is listed on its step's line and the next step runs. A failed step, a write-policy refusal or an uncaught error still stops it, and a saved flow always stops.
 - **Show one element.** "Show me the new filter bar." `scout_capture` saves a PNG of that element; it shows, it does not judge.
 - **Slow it down.** "Pause five seconds between actions so I can follow." That is `scout_attach {paceMs: 5000}`, or `scout_session {paceMs: 5000}` mid-run.
+- **Watch it in the chat.** "Show me how the run is going." The agent calls `scout_status`. In a client that renders MCP Apps (claude.ai, Claude Desktop chat, ChatGPT, VS Code, Cursor) that opens a pane in the conversation which refreshes every few seconds: each session's objective and task, open findings by severity, coverage, and a button for the live view. Every other client, Claude Code included, gets the same as text with the live view's address.
 - **Another browser.** "Run the same pass in WebKit." `scout_attach {browser: "webkit"}`; the first such attach downloads WebKit, once.
 - **A phone-sized viewport.** `scout_attach {viewportWidth: 390, viewportHeight: 844}`, then a design audit on the key pages.
 - **Fewer duplicate findings.** "Ask a model whether two findings are the same defect." That is `scout_attach {dedup: "judge"}`, or `SCENESCOUT_DEDUP=judge` in the server's environment, with `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` there too. A filing the rule keeps apart is then compared with the open findings on its page, and each pair's titles, categories and evidence, and the page's path, are sent to that provider. It is off by default.
@@ -92,7 +95,7 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
 
 ## `scenescout check`: a gate in CI
 
@@ -112,7 +115,7 @@ It writes `report.md`, `check.json` and `check.sarif` to `.scenescout/check/` (o
 
 **What it measures.** HTTP and page errors, failed requests, a page that shows an empty list after a refused request or success after a refused save, layout geometry (covered, clipped, off-page and overlapping controls, blocking overlays, misplaced dialogs, and, as worth a look, controls held out of view in a sideways-scrolling container), broken images, unnamed controls, fields labelled only by a placeholder, contrast, focus indicators, small targets, sideways scrolling and dead ends. Each rule has a severity; the [configuration reference](Configuration-reference#check-rules) lists them.
 
-**The gate.** By default (`--fail-on high`) it fails only on facts that mean a page is broken: a page that did not load, an uncaught exception, a 5xx, a failure shown as success, a saved flow that broke. `--fail-on medium` or `low` is stricter; `never` reports without failing. `--ignore <rule>` drops a rule.
+**The gate.** By default (`--fail-on high`) it fails only on facts that mean a page is broken: a page that did not load, an uncaught exception, a 5xx, a failure shown as success, a saved flow that broke. `--fail-on medium` or `low` is stricter; `never` reports without failing. `--ignore <rule>` drops a rule on every route. `--ignore-path /error` drops every rule on that path, and `--ignore-path route-server-error:/error` drops that rule on that path, matched exactly, so a page meant to answer HTTP 500 stays off the gate while a 500 on another path still fails `--fail-on high`.
 
 **Worth a look.** Two rules measure something exactly that is a defect only under a convention the check cannot see: `off-grid-spacing` (a 4px spacing scale) and `indistinct-link` (links styled like body text). They are listed under "Worth a look", never counted and never fail the gate at any `--fail-on`, and appear in SARIF at level `note`.
 
@@ -130,7 +133,7 @@ It writes `report.md`, `check.json` and `check.sarif` to `.scenescout/check/` (o
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/ci.md#saved-flows) lists every step and target.
 
 **Re-tests.** Open findings in `.scenescout/memory.json` whose evidence is a failed `GET` are re-tested by loading their page, and reported as still reproducing, possibly fixed or not re-tested. By default a finding filed high that still reproduces fails the gate (`--gate-retests high`). The memory is ignored by git unless the project commits it, so re-tests happen where the memory lives.
 
@@ -172,7 +175,7 @@ An intended change is approved by running the check with `--baseline update` and
 
 **Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
 
-**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
 
 ### SARIF locations
 
@@ -208,7 +211,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -239,7 +242,7 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
 
 ## `/scenescout qa` on a pull request
 
@@ -247,7 +250,7 @@ An allowed account comments `/scenescout qa` on a pull request, and an unattende
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -277,7 +280,7 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
 
 ## Filing findings as issues
 
@@ -316,4 +319,4 @@ In a GitHub Actions job, run it as a step after `scenescout ci`, with the job's 
           GH_TOKEN: ${{ github.token }}
 ```
 
-Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).

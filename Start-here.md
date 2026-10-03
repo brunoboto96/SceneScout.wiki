@@ -106,7 +106,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -160,7 +160,7 @@ The technical report follows, worst first:
 - **Role capability matrix**: which role could reach what, on a run with more than one role.
 - **Pace and lane calibration**: on a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed.
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.16.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.17.0/examples/report.md) is a complete report from the demo app.
 
 Each finding is filed with a picture of what it is about: the element the agent names, with a margin around it, or the page as it was. The picture is kept in `.scenescout/recordings/`, shown under the finding in `.scenescout/report.html`, and returned with the agent's `scout_finding` result, so a chat client shows the evidence as it is filed. Pictures are held to 800 pixels on their longer side and 200 KB, and a session returns the first 10 in the conversation; later ones are kept and in the report. `scout_attach {evidence: "file"}` keeps them out of the conversation, `{evidence: "off"}` takes none, and a CI job keeps them on file by default. The [configuration reference](Configuration-reference#environment-variables) has the settings. A picture shows whatever the page showed, and the engine's secret redaction reads text, not pixels: on a page that displays secrets, turn pictures off.
 
@@ -175,7 +175,11 @@ scenescout watch            # open the live view for the project in this folder
 scenescout status           # the same information as text
 ```
 
+Ask the agent how the run is going and it calls `scout_status`. In a client that renders MCP Apps, that puts a small pane in the conversation which refreshes itself every few seconds: each session's objective and task, open findings by severity, coverage, and a button that opens the live view. It shows nothing the live view does not, and loads nothing from outside. A client without MCP Apps gets the same as text, starting with the live view's address.
+
 The page is served on `127.0.0.1` only, behind a token that changes on each start, and answers `GET` and nothing else. No frame it shows is written to disk. `SCENESCOUT_LIVE=off` in the server's environment keeps it closed.
+
+A client that lists the server's prompts has `live`. It takes no arguments and no password: the agent returns the loopback address already printed in a tool result, and may open it where the host can open a URL.
 
 On a desktop, the engine also opens the live view in your default browser as a session attaches, and the report when `scout_report` writes it, whether or not the browser window is shown. In CI, over SSH, or on Linux with no display, nothing opens. To choose yourself, set `SCENESCOUT_OPEN` to `live`, `report`, `both` or `none` in the server's environment (`none` if you want no tabs), or ask the agent (`scout_attach {open: "none"}`). Opening the page changes nothing about who can reach it.
 
