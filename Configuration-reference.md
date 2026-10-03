@@ -16,7 +16,7 @@ An option takes its value after a space or an equals sign: `--fail-on high` or `
 | `scenescout check <url>` | The deterministic check; exit 0 passed, 1 failed the gate, 2 could not run |
 | `scenescout ci <url>` | An unattended exploratory run driven by a model's API; exit 0 ran, 2 could not run |
 | `scenescout login <url> --role <name>` | Saves a sign-in as a role's profile; exit 0 saved, 1 not |
-| `scenescout export --to <tracker>` | Files the project's open findings as GitHub or Jira issues, each once; a dry run unless `--yes`; exit 0 done, 2 could not export |
+| `scenescout export --to <tracker>` | Files the project's open findings, or a `check.json` or `ci.json` (`--from`), as GitHub or Jira issues, each once; a dry run unless `--yes`; exit 0 done, 2 could not export |
 | `scenescout status [path]` | What every session of a running engine is doing, as text |
 | `scenescout watch [path]` | Opens the live view in a browser |
 
@@ -142,7 +142,8 @@ Each `--script` option can also come from an environment variable, below; the op
 | `--jira-issue-type` | `Bug` | The Jira issue type to create; also from `JIRA_ISSUE_TYPE` |
 | `--jira-link-type` | `Relates` | The issue link type from a Jira issue to each ticket whose acceptance criterion the finding fails (`scout_criterion`), when the ticket's id is a Jira key. `none` links nothing; also from `JIRA_LINK_TYPE` |
 | `--jira-update` | `on` | `on` brings each open Jira issue filed earlier up to date: its summary and description while nobody has edited them in Jira since, and the picture, frames and ticket links it lacks. `off` only lists it |
-| `--project` | the current directory | The project whose `.scenescout/memory.json` holds the findings |
+| `--project` | the current directory | The project whose `.scenescout/memory.json` holds the findings, and whose `.scenescout/exported.json` records the issues filed |
+| `--from` | the project's memory | A `check.json` from `scenescout check` or a `ci.json` from `scenescout ci` to export instead. Their issues carry no screenshots |
 | `--min-severity` | `low` | The least severe finding to file: `high`, `medium` or `low` |
 | `--only` | every finding the other options let through | Only these finding ids, comma-separated |
 | `--max-issues` | `20` | The most issues one export files, 1 to 100. The next export files the rest |
@@ -351,7 +352,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
@@ -439,3 +440,12 @@ Clients that list the server's prompts offer these as commands, beside `scout_pl
 | `explore` | `url` (optional), `level` (optional), `focus` (optional) | Start an exploratory session: load the method, and use whatever of the address, level and focus was given. With no arguments, ask the plain questions first |
 | `live` | none | Return the loopback live-view URL for the current session. Where the host can open a URL, it may open that address |
 | `login` | `role` (required), `url` (optional) | Call `scout_login` for that role and wait the way that tool waits. The person signs in in the window it opens. `url` is the app's address when you have it |
+
+## Claude Code mod settings
+
+The optional `scenescout-mod` plugin ([The Claude Code mod](Ways-to-use-it#the-claude-code-mod)) asks for these when it is installed, and `/plugin configure scenescout-mod@scenescout-marketplace` or its `/config` rows change them. Both are empty by default, and neither is a credential. `guide-test` holds this table to the mod's manifest.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `lane_model` | empty: subagents are left alone | The model a SceneScout lane agent starts on, as an alias (`sonnet`, `haiku`, `opus`) or a full model id. A subagent counts as a lane when its prompt names `scout_attach` or `scout_lane_report`; a fork keeps its parent's model |
+| `mcp_server` | empty: tries `scenescout`, then `plugin:scenescout:scenescout` | The SceneScout server's name as `/mcp` lists it, tried first when the pane polls |

@@ -11,7 +11,7 @@ SceneScout has six ways in. They share one engine and one write policy, and all 
 | [`scenescout ci`](#scenescout-ci-an-unattended-exploratory-run) | A model through its API | An API key | No | Exploration on a schedule or on pushes |
 | [`/scenescout qa`](#scenescout-qa-on-a-pull-request) | A model, started by a PR comment | An API key | No | An on-demand review of a PR's preview deployment |
 
-After a run that files findings (any of these but `scenescout check`, which files none), `scenescout export` files them as GitHub or Jira issues, each once: [Filing findings as issues](#filing-findings-as-issues).
+After a run, `scenescout export` files its findings as GitHub or Jira issues, each once: those in the project's memory by default, or a `scenescout check` or `scenescout ci` result with `--from`. See [Filing findings as issues](#filing-findings-as-issues).
 
 ## An interactive run
 
@@ -70,7 +70,7 @@ SceneScout needs only a URL, but it does better from inside the app's repository
 - **Sweep independent pages.** "Open every tab of the record page and list what fails." A plan stops at its first new violation, which suits a form whose steps depend on each other. For tabs, filters or pages that do not, the agent passes `scout_run_plan {onViolation: "continue"}`: an error status is listed on its step's line and the next step runs. A failed step, a write-policy refusal or an uncaught error still stops it, and a saved flow always stops.
 - **Show one element.** "Show me the new filter bar." `scout_capture` saves a PNG of that element; it shows, it does not judge.
 - **Slow it down.** "Pause five seconds between actions so I can follow." That is `scout_attach {paceMs: 5000}`, or `scout_session {paceMs: 5000}` mid-run.
-- **Watch it in the chat.** "Show me how the run is going." The agent calls `scout_status`. In a client that renders MCP Apps (claude.ai, Claude Desktop chat, ChatGPT, VS Code, Cursor) that opens a pane in the conversation which refreshes every few seconds: each session's objective and task, open findings by severity, coverage, and a button for the live view. Every other client, Claude Code included, gets the same as text with the live view's address.
+- **Watch it in the chat.** "Show me how the run is going." The agent calls `scout_status`. In a client that renders MCP Apps (claude.ai, Claude Desktop chat, ChatGPT, VS Code, Cursor) that opens a pane in the conversation which refreshes every few seconds: each session's objective and task, open findings by severity, coverage, and a button for the live view. Every other client, Claude Code included, gets the same as text with the live view's address; in Claude Code, the optional [mod](#the-claude-code-mod) draws the pane beside the transcript instead.
 - **Another browser.** "Run the same pass in WebKit." `scout_attach {browser: "webkit"}`; the first such attach downloads WebKit, once.
 - **A phone-sized viewport.** `scout_attach {viewportWidth: 390, viewportHeight: 844}`, then a design audit on the key pages.
 - **Fewer duplicate findings.** "Ask a model whether two findings are the same defect." That is `scout_attach {dedup: "judge"}`, or `SCENESCOUT_DEDUP=judge` in the server's environment, with `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` there too. A filing the rule keeps apart is then compared with the open findings on its page, and each pair's titles, categories and evidence, and the page's path, are sent to that provider. It is off by default.
@@ -97,7 +97,23 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+
+## The Claude Code mod
+
+An optional extra for Claude Code, installed as a second plugin from the same marketplace. It adds only what an MCP server cannot do in Claude Code, which draws no MCP Apps: a run pane beside the transcript, and a choice of model for lane agents. The `scenescout` plugin, its skill, its server, the `scout_status` text and the `live` and `login` prompts work the same without it, so an organisation that blocks mods loses nothing.
+
+```text
+/plugin install scenescout@scenescout-marketplace
+/plugin install scenescout-mod@scenescout-marketplace
+```
+
+- **Where it runs.** The Claude Code CLI and the Code tab of the Claude Desktop app, with Claude Code v2.1.287 or later. It does not run in the chat tab or in other clients, and draws nothing in the VS Code extension's chat panel or in `claude -p`, where `/scenescout-pane` prints the server's status text instead.
+- **The pane.** `/scenescout-pane` opens it. Every 2.5 seconds it asks the SceneScout server for the same data the `scout_status` pane shows: each session with its task and objective, open findings by severity, coverage, and a link to the live view. It has no image and no text field, and asks for no password. Esc closes it, and it stops polling once closed.
+- **Lane agents' model.** Set `lane_model` (`/plugin configure scenescout-mod@scenescout-marketplace`, or the `/config` row) to an alias such as `sonnet` or a full model id, and a subagent whose prompt names `scout_attach` or `scout_lane_report` starts on that model, over the one the planner chose. A fork keeps its parent's model. Left empty, which is the default, the mod does not handle subagents at all.
+- **Finding the server.** The pane calls the server named `scenescout` (how `scenescout install` registers it) or `plugin:scenescout:scenescout` (how the plugin starts it). If yours is named otherwise, set `mcp_server` to the name `/mcp` lists.
+
+**Trust.** A mod is JavaScript that runs inside Claude Code with your permissions, unsandboxed: it could read your files and environment and see your session. This one only calls the SceneScout server's status tool, draws the pane, and changes a lane's model when you set one; `claude plugin validate` on its directory lists every event it handles and every call it makes. Install it only if you are comfortable running it, and leave it out where your organisation's policy says no.
 
 ## `scenescout check`: a gate in CI
 
@@ -137,7 +153,7 @@ It writes `report.md`, `check.json` and `check.sarif` to `.scenescout/check/` (o
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/ci.md#saved-flows) lists every step and target.
 
 **Re-tests.** Open findings in `.scenescout/memory.json` whose evidence is a failed `GET` are re-tested by loading their page, and reported as still reproducing, possibly fixed or not re-tested. By default a finding filed high that still reproduces fails the gate (`--gate-retests high`). The memory is ignored by git unless the project commits it, so re-tests happen where the memory lives.
 
@@ -175,11 +191,11 @@ An intended change is approved by running the check with `--baseline update` and
 
 **Where baselines live.** `.scenescout/baselines/` is ignored by git, so baselines kept there stay on the machine that took them. To share them, name a folder the project commits: `--baselines tests/visual` (the action's `baselines` input).
 
-**What keeps a picture repeatable.** Every picture is taken in a 1280×900 window at one picture pixel per CSS pixel, after a fresh page load from a blank page, with the page told to reduce motion, once its fonts have loaded, with CSS animations and transitions stopped before anything is measured and the text caret hidden. Baselines are kept per browser: Chromium's are never compared with WebKit's. An element larger than the window is pictured where it is inside the window, and the report says so.
+**What keeps a picture repeatable.** Every picture is taken in a 1280×900 window at one picture pixel per CSS pixel, after a fresh page load from a blank page, with the page told to reduce motion, once its fonts have loaded, with CSS animations and transitions stopped before anything is measured and the text caret hidden. The picture is taken again, a frame later, until two in a row are the same, so a script still drawing after the load (a count-up, an entrance) is pictured once it has finished; a page that never holds still within the action limit keeps its last picture, and the report says so. Baselines are kept per browser: Chromium's are never compared with WebKit's. An element larger than the window is pictured where it is inside the window, and the report says so.
 
 **Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
 
-**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
 
 ### SARIF locations
 
@@ -215,7 +231,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -246,7 +262,7 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
 
 ## `/scenescout qa` on a pull request
 
@@ -254,7 +270,7 @@ An allowed account comments `/scenescout qa` on a pull request, and an unattende
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -284,11 +300,11 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
 
 ## Filing findings as issues
 
-`scenescout export` turns the project's open findings into issues in GitHub or Jira, where the team already works. It reads `.scenescout/memory.json`, where an interactive run, parallel lanes and `scenescout ci` keep their findings (`scenescout check` only reads it).
+`scenescout export` turns the project's open findings into issues in GitHub or Jira, where the team already works. By default it reads `.scenescout/memory.json`, where an interactive run, parallel lanes and `scenescout ci` keep their findings. `scenescout check` writes nothing there, and a `scenescout ci` job's memory is gone when the job ends unless the workflow keeps it, so `--from` exports a `check.json` or a `ci.json` instead:
 
 ```bash
 export GH_TOKEN=…                  # or GITHUB_TOKEN; read from the environment only
@@ -301,10 +317,16 @@ export JIRA_EMAIL=you@example.com JIRA_API_TOKEN=…   # an Atlassian API token,
 npx -y scenescout export --to jira --jira-url https://your-site.atlassian.net --jira-project QA --yes
 ```
 
+```bash
+npx -y scenescout export --to github --repo owner/app --from scenescout-check/check.json --yes
+```
+
+- **From a check or ci result.** `--from` takes a `check.json` or a `ci.json`, and refuses any other file. A check's issues and its worth-a-look observations become findings whose id is `check-` and the issue's fingerprint, which a later check of the same defect gives again, so a later export of a later check's result finds the issue it filed. A `ci.json` finding keeps the id it has in the run's memory, so an export from memory and one from that run's `ci.json` file it once. Such an issue has the same body, marker and label as any other, says which pages it was seen on, and has no screenshots, since neither file names any. An export `--from` a file lists a Jira issue filed earlier and never updates it, since the file holds less than the memory that may have filed it. The findings a check re-tested from memory are not in `issues`; export them from memory. The record of filed issues is still kept in the project's `.scenescout/` folder (`--project`).
+
 - **A dry run unless `--yes`.** Without it, the export lists each finding as "would file", "already filed" or "over the cap", and sends the tracker nothing but reads. With no credentials set, a dry run still lists the findings, without checking which are already filed.
 - **Each finding once.** Every issue carries the `scenescout` label and a marker holding the finding's id: an HTML comment in a GitHub issue's description, a last line in a Jira one. Before filing, the export reads the issues with that label, open or closed, and skips each finding whose marker is on one, naming the issue, so a second export of the same run files only what the first left over the cap. A closed issue counts, so a finding closed as won't-fix is not filed again on every export; `--refile-closed` files a finding again when its issue is closed, so that a defect that comes back after its fix gets a new issue. Keep the label and the marker on filed issues: they are how the next export finds them.
-- **The same finding in a later run.** The marker holds the finding's id, which the project's memory keeps from run to run, so a later run's export skips what an earlier one filed. On a CI runner the memory is gone after the job unless the workflow keeps `.scenescout/memory.json` (for example with `actions/cache`); a fresh memory gives the same defect a new id whenever a run words it differently, and so a new issue.
-- **Jira's search can lag.** Jira finds the labelled issues through its search, which can take a little while to show a new issue. Leave a few minutes between two exports to the same Jira project. A create that Jira may have carried out before an error is never sent again in the same export: the next export finds the issue by its marker, or files it if it was not made. GitHub's issue list shows a new issue at once, so there the export looks again straight away.
+- **The same finding in a later run.** The marker holds the finding's id, which the project's memory keeps from run to run, so a later run's export skips what an earlier one filed. On a CI runner the memory is gone after the job unless the workflow keeps the whole `.scenescout/` folder (for example with `actions/cache`), which holds both `memory.json` and the export's record `exported.json`; a fresh memory gives the same defect a new id whenever a run words it differently, and so a new issue.
+- **A listing can lag behind a create.** GitHub's label-filtered issue list and Jira's search can each take a while to show a new issue. So the export records each issue it files in `.scenescout/exported.json`, beside the memory, and an export straight after it on the same machine reads those issues back by number, which shows them at once, rather than file them again. On GitHub the export also reads the newest 100 issues and pull requests with no label filter, which shows a new issue at once, so a fresh machine or another CI job finds an issue filed moments earlier. Jira has no such list: on a fresh machine, leave a few minutes between two exports to the same Jira project. A create that may have been carried out before an error (a timeout, a 5xx, an answer cut off) is never sent again blindly: on GitHub the export looks for the issue's marker straight away and sends the create again only when no issue carries it; in Jira it stops, and for 15 minutes a later export on that machine holds that finding back, exiting 2, unless it finds the issue; a dry run lists it as held back and exits 0. Run one export at a time per project. A record that cannot be read ends the export before anything is filed; move it aside to start a new one.
 - **What goes.** Open defects, worst first. `--min-severity` leaves out the less severe, `--only` names finding ids, and `--include-worth-a-look` adds the worth-a-look observations. One export files at most `--max-issues` (default 20); the next export files the rest.
 - **What an issue says.** The finding's title and description, its severity, category, page and address, the steps that led to it, its machine evidence, and when it was last found. All of that comes from the run, and some of it from the app's own pages, so it is made inert: an `@mention`, a link, a `#123` reference, HTML or Markdown in it is shown as text and does nothing.
 - **Updates in Jira.** A later export brings each open Jira issue it filed up to date rather than filing another: a new summary and description when the finding reads differently (found again, a new picture, a ticket it now fails), and the picture, frames and ticket links the issue lacks. The marker records a revision of the summary and description it wrote, so an issue someone has edited in Jira since (a word, a pasted picture, a mention, a link) keeps their edit, and gets only the files and links it lacks. Pictures and frames are attached under the time they were taken, so a retaken picture or a later run's frame is added beside the earlier one. Priority, labels and everything else set in triage are never changed, a closed issue is left alone, and nothing is removed. An issue filed by an earlier version has no revision and keeps its text. `--jira-update off` only lists filed issues. A rewrite is an edit, so Jira tells the issue's watchers as it does for any other.
@@ -323,4 +345,18 @@ In a GitHub Actions job, run it as a step after `scenescout ci`, with the job's 
           GH_TOKEN: ${{ github.token }}
 ```
 
-Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.18.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
+After the check action, export its `check.json` the same way (after the ci action, its `ci.json`: both actions give the file's path as the `json` output). Neither action has an export input of its own: filing issues needs a token that can write issues, which the check itself never needs, so it is a separate step that only the workflows that want it grant `issues: write` to. Keep the `.scenescout/` folder between runs, as above, so the record of filed issues survives:
+
+```yaml
+      - uses: brunoboto96/SceneScout@v3
+        id: check
+        with:
+          url: http://127.0.0.1:3000
+      - if: always() && steps.check.outputs.json != ''
+        run: npx -y scenescout export --to github --repo "$GITHUB_REPOSITORY" --from "$CHECK_JSON" --yes
+        env:
+          CHECK_JSON: ${{ steps.check.outputs.json }}
+          GH_TOKEN: ${{ github.token }}
+```
+
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.19.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
