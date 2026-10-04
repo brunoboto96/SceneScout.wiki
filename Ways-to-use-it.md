@@ -97,7 +97,7 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
 
 ## The Claude Code mod
 
@@ -153,7 +153,7 @@ It writes `report.md`, `check.json` and `check.sarif` to `.scenescout/check/` (o
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/ci.md#saved-flows) lists every step and target.
 
 **Re-tests.** Open findings in `.scenescout/memory.json` whose evidence is a failed `GET` are re-tested by loading their page, and reported as still reproducing, possibly fixed or not re-tested. By default a finding filed high that still reproduces fails the gate (`--gate-retests high`). The memory is ignored by git unless the project commits it, so re-tests happen where the memory lives.
 
@@ -195,7 +195,7 @@ An intended change is approved by running the check with `--baseline update` and
 
 **Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
 
-**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
 
 ### SARIF locations
 
@@ -231,7 +231,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -262,7 +262,7 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
 
 ## `/scenescout qa` on a pull request
 
@@ -270,7 +270,7 @@ An allowed account comments `/scenescout qa` on a pull request, and an unattende
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -300,7 +300,7 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
 
 ## Filing findings as issues
 
@@ -359,4 +359,4 @@ After the check action, export its `check.json` the same way (after the ci actio
           GH_TOKEN: ${{ github.token }}
 ```
 
-Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).

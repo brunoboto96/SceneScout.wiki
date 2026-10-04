@@ -207,6 +207,8 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | `indistinct-link` | worth a look | Link styled like body text |
 | `scrolled-out-controls` | worth a look | Controls scrolled out of view sideways |
 
+`refused-empty` is reported at medium instead when the empty state names something that no request on the page was for, since it may be about another section (see how-it-works).
+
 ## Environment variables
 
 | Variable | Read by | |
@@ -352,7 +354,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.19.1/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.19.2/examples/workflows/scenescout-qa.yml) in three stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
