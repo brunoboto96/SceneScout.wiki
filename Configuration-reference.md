@@ -359,7 +359,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.21.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.21.1/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
