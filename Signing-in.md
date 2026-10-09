@@ -135,4 +135,4 @@ Not covered: a sign-in form inside an iframe, a code that is emailed or texted a
 - **No code from a fork's pull request runs with these secrets.** Under `pull_request_target` or `workflow_run` a fork can receive secrets; never check out and run a fork's code in a job that sets them.
 - **The profile stays in the runner's temporary directory and is never uploaded.** `--project "$RUNNER_TEMP/scenescout"` keeps it out of the workspace, so no artifact, cache or `git add` picks it up.
 
-A complete GitHub Actions job is in [signing in from CI](https://github.com/brunoboto96/SceneScout/blob/v3.21.1/docs/ci.md#signing-in-from-ci).
+A complete GitHub Actions job is in [signing in from CI](https://github.com/brunoboto96/SceneScout/blob/v3.21.2/docs/ci.md#signing-in-from-ci).
