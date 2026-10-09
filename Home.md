@@ -34,9 +34,9 @@ The findings land in `.scenescout/report.md`.
 
 This guide explains how to use SceneScout. Deeper material stays in the repository, and the guide links to it where it helps:
 
-- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.21.3/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings, lanes.
-- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.21.3/docs/ci.md): the full reference for `scenescout check`, `scenescout ci` and `/scenescout qa`.
-- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.21.3/docs/adr/README.md): why the rules are what they are.
-- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.21.3/skills/scenescout/SKILL.md): the text the agent follows.
+- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings, lanes.
+- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md): the full reference for `scenescout check`, `scenescout ci` and `/scenescout qa`.
+- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/adr/README.md): why the rules are what they are.
+- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/skills/scenescout/SKILL.md): the text the agent follows.
 
 These pages are kept in the repository under `docs/guide/` and published to the wiki on each release, so an edit made in the wiki is replaced at the next release. Propose changes as a pull request.
