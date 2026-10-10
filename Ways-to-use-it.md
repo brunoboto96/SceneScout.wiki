@@ -85,7 +85,7 @@ Use SceneScout to test http://127.0.0.1:4173 with four agents in parallel, one a
 
 The method the agent follows:
 
-1. The planner attaches, crawls once so route knowledge is complete, and calls `scout_lane_brief {lanes: 4, goal: "…"}`. It splits the routes into whole modules (everything under `/orders` goes to one lane), balances them by route count, and returns for each lane a session name, an objective, the routes it owns, a landing route and the rules every lane follows.
+1. The planner attaches, crawls once so route knowledge is complete, and calls `scout_lane_brief {lanes: 4, goal: "…"}`. It splits the routes into whole modules (everything under `/orders` goes to one lane), balances them by route count, and returns for each lane a session name, an objective, the routes it owns, a landing route and the rules every lane follows. With `fromRun` it starts from an earlier run's record instead ([starting from an earlier run](#starting-from-an-earlier-run)).
 2. Each lane agent attaches its own session when it starts, files defects with `scout_finding` as it judges them, and hands back one JSON object: the lane report. The instruction for that object comes from `scout_lane_report {lane}`. While other sessions share the project, `scout_coverage` shows a lane only the routes it reached, the controls on the pages it saw (not another role's on the same route) and the forms it saw this run; `scout_coverage {scope: "project"}` shows every lane's, tagged with who saw each. A lane that files the same finding again in the same run corrects its own convention and detail, and the "seen in N runs" count does not move. A filing merged into a finding from another page adds that page to the finding's "also seen on" list in the report. Each decision in the lane report can name the finding id `scout_finding` returned for it, so the fold's check for judged defects nobody filed matches it exactly rather than by its evidence.
 3. The planner passes each reply to `scout_lane_report {lane, reply}`, which checks it and folds it, and only then closes that lane's session with `scout_close`. `scout_close` refuses to close a lane whose report has not been accepted, because the lane's decisions are kept against its session.
 4. The planner writes the report. On a parallel run it adds how the run was paced and whether each lane's stated confidence matched what the project filed.
@@ -97,7 +97,7 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
 
 ## The Claude Code mod
 
@@ -153,7 +153,7 @@ It writes `report.md`, `check.json` and `check.sarif` to `.scenescout/check/` (o
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md#saved-flows) lists every step and target.
 
 **Re-tests.** Open findings in `.scenescout/memory.json` whose evidence is a failed `GET` are re-tested by loading their page, and reported as still reproducing, possibly fixed or not re-tested. By default a finding filed high that still reproduces fails the gate (`--gate-retests high`). The memory is ignored by git unless the project commits it, so re-tests happen where the memory lives.
 
@@ -195,7 +195,7 @@ An intended change is approved by running the check with `--baseline update` and
 
 **Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
 
-**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
 
 ### SARIF locations
 
@@ -231,7 +231,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -246,6 +246,7 @@ npx -y scenescout ci http://127.0.0.1:3000
 - **Provider.** Chosen by which key is set: the Anthropic Messages API or the OpenAI Responses API. With both set, `--provider` decides. `--model`, `--effort` and `--base-url` (another endpoint implementing the same API) override the defaults.
 - **Caps.** 80 model turns, 3,000,000 tokens and 20 minutes by default (`--max-turns`, `--max-tokens`, `--max-minutes`). The first cap reached ends the exploration; the report is still written and says which cap ended it. `--max-tokens` is the setting that bounds the cost.
 - **Lanes.** By default the app is split between two model loops that explore at once, each in its own browser and its own modules, as [parallel lanes](#parallel-lanes) do; `--lanes 1` makes it one loop and `--lanes 4` four. They share the caps above rather than getting them each, so raise `--max-turns` and `--max-tokens` with them. On the benchmark's demo app the defaults found 5 to 7 of 13 planted defects for about $0.03 a run, against 2 to 4 for one loop at 40 turns; `--lanes 4 --max-turns 160 --max-tokens 6000000` found the most (run one at a time per API key). Their findings go into one report.
+- **Starting from an earlier run.** `--from-run <ci.json or project directory>` continues where that run left off, or with `--from-run-mode replay` follows its steps again; see [below](#starting-from-an-earlier-run). Without it a run starts fresh.
 - **Mode.** `read-only` by default. `--mode destructive` also needs `--allow-destructive`.
 - **Duplicates.** By default the run's model is also asked, at its lowest effort, whether a finding the dedup rule keeps apart is one already open on the same page, and merges it when it says so. Each pair asked about sends the two findings' titles, categories and evidence, and the page's path, to the provider, and the calls count in the usage. `--dedup rule` turns it off.
 - **Output.** `report.md`, `report.html`, `summary.md`, `ci.json` and `ci.sarif` in `.scenescout/ci/`, with a usage line: turns, tokens, time and an estimated cost. Each `ci.sarif` result points at the anchor file described under [SARIF locations](#sarif-locations).
@@ -262,7 +263,26 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+
+### Starting from an earlier run
+
+Every run that writes its report leaves a record of what it did: the routes it worked on and in what order, each session's steps, and what it left on each route (controls never exercised, forms never submitted, a form filled in and never submitted, dropdown options never chosen), with its gap ledger. It is kept in the project's memory and in `ci.json` under `record`. A later run can start from it. This is opt-in: without `--from-run`, nothing below happens.
+
+```bash
+npx -y scenescout ci http://127.0.0.1:3000 --from-run .scenescout/ci/ci.json                    # continue where it left off
+npx -y scenescout ci http://127.0.0.1:3000 --from-run last-run/ci.json --from-run-mode replay     # follow its steps again
+```
+
+- **`continue`** (the default mode). The run crawls first, as a run in lanes does, and orders the routes in three tiers: the routes the earlier run never worked on; then the routes it left work on, the most first, each with exactly which forms to submit, which options to choose and which controls to exercise first; then the routes it worked through, last. A visited route counts as worked through only when the record lists nothing left on it. A `ci` run takes on only as many pages as its budget allows, its turns over `--from-run-turns-per-page` (default 7, so 2 pages at 18 turns), works each deeply, and moves to the next page in order only once those are done; the next continued run takes the pages after them. When every route is worked through, the run explores as a fresh run would and the record says so (`continuedFresh`); it is never told to stop. In lanes, each lane is told the tiers of its own routes and lands on the first. A route the planning crawl opened counts as worked on only if a session acted there.
+- **The path to a page.** When the earlier run reached a lane's first page by acting on another page (typing a reference, choosing an item, pressing a button), the lane takes the same steps to get there, in one `scout_run_plan` the write policy governs as usual. Typed values are never kept, so a field gets a stand-in value of its kind. When a step cannot be repeated because the page changed, the lane opens the page by its address instead, and the record says so (`prefixes`). For its other pages, the run is told the path the earlier run took to each.
+- **`replay`.** The run follows the earlier run's routes and steps in the order it took them, for reproducing a run or checking a fix. It crawls nothing, and has one lane per session the earlier run had, whatever `--lanes` says. The same record gives the same order every time.
+- **A chain of runs.** A continued run's `ci.json` record carries forward what the run it continued covered and left, so each run in a chain can be given the last one's `ci.json`. Given a project directory, the records of every run on that project are combined the same way.
+- **Where it is recorded.** The log, the report's summary, `summary.md` and `ci.json` (`fromRun`: the mode, the source, and the earlier run's id and report time) name the run it started from.
+- **In a parallel run driven by an agent**, pass `scout_lane_brief {lanes, fromRun, fromRunMode}`; a relative path is read from the project directory.
+- **For every run.** `SCENESCOUT_FROM_RUN` and `SCENESCOUT_FROM_RUN_MODE` set them for every `ci` run and lane brief that does not name its own.
+
+What it measured on the benchmark apps is in [the benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/benchmark.md#starting-from-an-earlier-run-issue-418).
 
 ## `/scenescout qa` on a pull request
 
@@ -270,7 +290,7 @@ An allowed account comments `/scenescout qa` on a pull request, and an unattende
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -287,7 +307,7 @@ Only the first line of a new comment is read. `show` replies with a picture of t
 
 ### The project's own check: `/scenescout qa check`
 
-A project without previews can still answer a comment. `/scenescout qa check [focus]` dispatches the project's own workflow (named by the repository variable `SCENESCOUT_QA_CHECK_WORKFLOW`) on the pull request's branch; that workflow builds the app, runs `scenescout check --record --video` and uploads its output folder. The comment workflow waits for the run, reads `check.json` from its artifact and replies with the verdict, each journey's pass or fail, the findings by severity, the first failing step, and a link to the run and the artifact, which holds `replay.html` and the journey videos. No model and no key are involved. Copy [examples/workflows/scenescout-qa-check.yml](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/examples/workflows/scenescout-qa-check.yml) as a start. The same people may start it, and forks are always refused, because a fork's branch is not in the repository to dispatch on. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md#the-projects-own-check-scenescout-qa-check) has the inputs, the artifact's name and the permissions.
+A project without previews can still answer a comment. `/scenescout qa check [focus]` dispatches the project's own workflow (named by the repository variable `SCENESCOUT_QA_CHECK_WORKFLOW`) on the pull request's branch; that workflow builds the app, runs `scenescout check --record --video` and uploads its output folder. The comment workflow waits for the run, reads `check.json` from its artifact and replies with the verdict, each journey's pass or fail, the findings by severity, the first failing step, and a link to the run and the artifact, which holds `replay.html` and the journey videos. No model and no key are involved. Copy [examples/workflows/scenescout-qa-check.yml](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/examples/workflows/scenescout-qa-check.yml) as a start. The same people may start it, and forks are always refused, because a fork's branch is not in the repository to dispatch on. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md#the-projects-own-check-scenescout-qa-check) has the inputs, the artifact's name and the permissions.
 
 ### Who may start a run
 
@@ -305,7 +325,7 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
 
 ## Filing findings as issues
 
@@ -364,4 +384,4 @@ After the check action, export its `check.json` the same way (after the ci actio
           GH_TOKEN: ${{ github.token }}
 ```
 
-Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.22.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
