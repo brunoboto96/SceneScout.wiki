@@ -8,6 +8,7 @@ This guide is for a developer who wants to use SceneScout on their own project. 
 |---|---|
 | [Start here](Start-here) | A first look with one command and no setup, then install, a first run against the demo app, reading the report and the live view |
 | [Ways to use it](Ways-to-use-it) | An interactive run, parallel lanes, `scenescout check` as a CI gate, `scenescout ci` unattended, `/scenescout qa` on pull requests, and filing findings as GitHub or Jira issues with `scenescout export` |
+| [What it checks](What-it-checks) | The checks that run after every action, every `scout_*` tool, and the rest of what the engine does |
 | [Signing in](Signing-in) | Saved logins per role, what a profile holds, expiry, re-attach, the refresh broker, scripted sign-in for CI |
 | [Safety model](Safety-model) | The four write modes, what is refused and why, embedded third-party frames, keys and forks in CI |
 | [Recipes](Recipes) | Setups for seven kinds of project, from a server-rendered app to a monorepo with preview deployments |
@@ -34,9 +35,9 @@ The findings land in `.scenescout/report.md`.
 
 This guide explains how to use SceneScout. Deeper material stays in the repository, and the guide links to it where it helps:
 
-- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings, lanes.
-- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/ci.md): the full reference for `scenescout check`, `scenescout ci` and `/scenescout qa`.
-- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/docs/adr/README.md): why the rules are what they are.
-- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.23.0/skills/scenescout/SKILL.md): the text the agent follows.
+- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.23.1/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings, lanes.
+- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.23.1/docs/ci.md): the full reference for `scenescout check`, `scenescout ci` and `/scenescout qa`.
+- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.23.1/docs/adr/README.md): why the rules are what they are.
+- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.23.1/skills/scenescout/SKILL.md): the text the agent follows.
 
 These pages are kept in the repository under `docs/guide/` and published to the wiki on each release, so an edit made in the wiki is replaced at the next release. Propose changes as a pull request.

@@ -2,6 +2,7 @@
 
 - [Start here](Start-here)
 - [Ways to use it](Ways-to-use-it)
+- [What it checks](What-it-checks)
 - [Signing in](Signing-in)
 - [Safety model](Safety-model)
 - [Recipes](Recipes)
