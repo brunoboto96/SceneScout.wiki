@@ -81,7 +81,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 | `--record` | `SCENESCOUT_RECORD`, else off | Keep a frame after each route visit and each saved-flow step, and write `replay.html` (role → journey → step) beside the report, with the frames in `replay-frames/`. Given alone it means `on`; `--record off` wins over the variable |
 | `--video` | off | Record a WebM of each saved flow, and only of the flows, into `replay-videos/`, played on `replay.html` beside the journey's steps. Given alone it means `on` |
-| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.23.1/docs/ci.md#a-test-report-from-a-template)) |
+| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.23.2/docs/ci.md#a-test-report-from-a-template)) |
 
 ### `scenescout ci`
 
@@ -371,7 +371,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.23.1/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.23.2/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
