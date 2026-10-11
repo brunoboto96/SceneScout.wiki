@@ -1,11 +1,25 @@
-**[Home](Home)**
+**[SceneScout guide](Home)**
 
+#### Getting started
+
+- [Home](Home)
 - [Start here](Start-here)
+
+#### Using it
+
 - [Ways to use it](Ways-to-use-it)
-- [What it checks](What-it-checks)
 - [Signing in](Signing-in)
-- [Safety model](Safety-model)
 - [Recipes](Recipes)
+- [Safety model](Safety-model)
+
+#### Reference
+
+- [What it checks](What-it-checks)
 - [Configuration reference](Configuration-reference)
 - [Measuring it](Measuring-it)
+
+#### Help
+
 - [Troubleshooting](Troubleshooting)
+- [Report a problem](https://github.com/brunoboto96/SceneScout/issues)
+- [Website](https://brunoboto96.github.io/SceneScout/)
