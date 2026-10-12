@@ -180,7 +180,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.24.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -243,7 +243,7 @@ It follows the plain section, worst first:
 | **Role capability matrix** | Which role could reach what, on a run with more than one role |
 | **Pace and lane calibration** | On a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed |
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.24.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/examples/report.md) is a complete report from the demo app.
 
 ### A picture of each finding
 
@@ -257,7 +257,7 @@ Findings stay in `.scenescout/memory.json`. The next run skips states already co
 
 Every attach starts a small local page that shows each session: the tool it is running and for how long, the page it is on as a thumbnail, and a feed of what it just did. A call stuck past its time budget turns its card red. The report button shows the report as it stands mid-run.
 
-![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.24.0/examples/screenshots/live-view.png)
+![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.25.0/examples/screenshots/live-view.png)
 
 ```bash
 scenescout watch            # open the live view for the project in this folder
@@ -280,7 +280,7 @@ On a desktop, the engine also opens the live view in your default browser as a s
 
 ### Recording a run
 
-To keep a copy of the whole run, ask for a recording (`Use SceneScout to test … and record the run`, or `scout_attach {record: true}`). The engine then keeps a frame after every action, and `.scenescout/report.html`, the self-contained page `scout_report` writes beside the report, shows the screenshots around each finding and each session's trail. Recording is off by default because frames are pictures of the app, which the engine's secret redaction cannot read. A team that wants every QA run recorded sets `SCENESCOUT_RECORD=on` in the server's environment once.
+To keep a copy of the whole run, ask for a recording (`Use SceneScout to test … and record the run`, or `scout_attach {record: true}`). The engine then keeps a frame after every action, and `.scenescout/report.html`, the self-contained page `scout_report` writes beside the report, shows the screenshots around each finding and each session's trail. Recording is off by default because frames are pictures of the app: secret fields are painted over in them, but the engine's text redaction cannot read anything else a frame shows ([what is masked in pictures](Safety-model#what-is-written-to-disk)). A team that wants every QA run recorded sets `SCENESCOUT_RECORD=on` in the server's environment once.
 
 ## Next
 
