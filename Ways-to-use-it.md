@@ -44,7 +44,7 @@ Use SceneScout to test http://localhost:3000 as the admin role, focusing on chec
 |---|---|
 | `--level minimal`, `medium` or `extensive` | The completion contract ([levels](Start-here#levels)) |
 | `--url <app>` | Where the app runs |
-| `--role <name or path>` | Who to test as: a login saved with `scenescout login`, a storage state the scan found, or a path to a Playwright storage-state file ([Signing in](Signing-in)) |
+| `--role <name or path>` | Who to test as: a login saved with `scenescout login`, a storage state the scan found, or a path to a Playwright storage-state file inside the project ([Signing in](Signing-in)) |
 | `--focus <text>` | What to check: a ticket or a sentence. It becomes the session's objective |
 | `--observe`, `--read-only`, `--safe-write`, `--allow-destructive` | The write mode, in place of the one the agent would choose ([Safety model](Safety-model)) |
 
@@ -83,7 +83,21 @@ The form never asks for a password or a sign-in code; signing in happens later, 
 
 From the questions in chat you are never asked to choose a write mode, and `safe-write` and `destructive` are used only when you ask for them by name. The guided form reaches `safe-write` only as **May create test data**, which you confirm yourself. `destructive` is never offered there. Any flag skips the questions, and what the flags leave out takes its default.
 
-The same clients list two more prompts. `live` takes nothing and asks the agent for the loopback live-view URL of the current session. `login` takes a role, and the app's address when you have it, and asks the agent to call `scout_login` for that role. Neither takes a password.
+The same clients list two more prompts. `live` takes nothing and asks the agent for the loopback live-view URL of the current session. `login` takes a role, and the app's address when you have it, and asks the agent to call `scout_login` for that role. Neither takes a password. They also list five guided prompts for someone who would rather not write one: [Guided prompts in the chat](#guided-prompts-in-the-chat).
+
+### Guided prompts in the chat
+
+In the Claude Desktop chat, and any other client that lists a server's prompts, SceneScout offers five entry points. Pick one and Claude takes it from there; none of them asks for a password, a sign-in code or a token, and the words a person reads are the same ones the [guided panel](#the-claude-code-mod) shows.
+
+| Prompt | What happens |
+|---|---|
+| **Check my site** | The guided start form opens (the address, filled in when you gave one; what to check; how you sign in; how careful; how thorough). Claude follows the plan it returns, shows progress in the status pane where the app draws it or as a short line every few steps, and ends with each problem as a card, worst first, then offers the other four prompts. Claude never chooses the care level: *Look only* is the default, and a care level that sends things to your site starts only after you confirm it in the server's own form |
+| **Re-check after a fix** | Claude opens the site in *Look only*, lists the problems earlier checks left open, follows each problem's steps again and says which are gone, which are still there and which changed. A problem that can only be checked by saving something is left open, with a sentence saying so |
+| **Make a team report** | Claude calls `scout_team_report`, which writes `.scenescout/team-report.html` (a cover page, the cards with pictures, what was not checked, sign-off lines) and an evidence folder beside it with a manifest of every file's SHA-256, and says where they are; nothing is sent anywhere |
+| **File problems as tickets** | Filing from the chat is coming in a later version. For now Claude shows the problems as cards and gives the [`scenescout export`](#filing-findings-as-issues) command a developer runs in a terminal: a dry run that lists what it would file, then `--yes` to file it. Choose GitHub or Jira in the prompt's `to` field, or leave it empty to see both. The token stays in that terminal's environment; never paste one into the chat |
+| **Is it safe to run on my live site?** | Claude replies with the panel's safety explainer, word for word, and calls nothing |
+
+An address with a user name, password or token in it, or with a space, line break or hidden character (which a browser's address bar never holds, and which could carry words into what Claude is told), is refused before anything starts, and the refusal does not repeat it. The desktop extension's manifest declares the same five prompts, so they are listed before the extension first starts.
 
 ### Next to the code, or against a URL
 
@@ -102,10 +116,11 @@ SceneScout needs only a URL, but it does better from inside the app's repository
 - **Sweep independent pages.** "Open every tab of the record page and list what fails." A plan stops at its first new violation, which suits a form whose steps depend on each other. For tabs, filters or pages that do not, the agent passes `scout_run_plan {onViolation: "continue"}`: an error status is listed on its step's line and the next step runs. A failed step, a write-policy refusal or an uncaught error still stops it, and a saved flow always stops.
 - **Show one element.** "Show me the new filter bar." `scout_capture` saves a PNG of that element; it shows, it does not judge.
 - **Slow it down.** "Pause five seconds between actions so I can follow." That is `scout_attach {paceMs: 5000}`, or `scout_session {paceMs: 5000}` mid-run.
-- **Watch it in the chat.** "Show me how the run is going." The agent calls `scout_status`. In a client that renders MCP Apps (claude.ai, Claude Desktop chat, ChatGPT, VS Code, Cursor) that opens a pane in the conversation which refreshes every few seconds: each session's objective and task, open findings by severity, coverage, and a button for the live view. Every other client, Claude Code included, gets the same as text with the live view's address; in Claude Code, the optional [mod](#the-claude-code-mod) draws the pane beside the transcript instead.
+- **Watch it in the chat.** "Show me how the run is going." The agent calls `scout_status`. In a client that renders MCP Apps (claude.ai, Claude Desktop chat, ChatGPT, VS Code, Cursor) that opens a pane in the conversation which refreshes every few seconds: each session's objective and task, open findings by severity, coverage, and a button for the live view. Every other client, Claude Code included, gets the same as text with the live view's address; in Claude Code, the optional [mod](#the-claude-code-mod) draws the pane beside the transcript instead. In a guided check the pane also shows the check's progress in plain words and its newest problems as cards.
+- **Read the problems as cards.** "Show me what you found." The agent calls `scout_cards`: each problem as a plain card, worst first (how much it matters, the page, the steps, what was expected and what happened), with its picture where the client shows images. Say "that one is not a bug" and the agent records it with `scout_feedback {id, verdict: "not-a-bug", reason}`: the problem is kept and still recognised next time, and listed apart.
 - **Another browser.** "Run the same pass in WebKit." `scout_attach {browser: "webkit"}`; the first such attach downloads WebKit, once.
 - **A phone-sized viewport.** `scout_attach {viewportWidth: 390, viewportHeight: 844}`, then a design audit on the key pages.
-- **Fewer duplicate findings.** "Ask a model whether two findings are the same defect." That is `scout_attach {dedup: "judge"}`, or `SCENESCOUT_DEDUP=judge` in the server's environment, with `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` there too. A filing the rule keeps apart is then compared with the open findings on its page, and each pair's titles, categories and evidence, and the page's path, are sent to that provider. It is off by default.
+- **Fewer duplicate findings.** "Ask a model whether two findings are the same defect." That is `SCENESCOUT_DEDUP=judge` in the server's environment (the agent cannot switch it on with `scout_attach {dedup: "judge"}` alone), with `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` there too. A filing the rule keeps apart is then compared with the open findings on its page, and each pair's titles, categories and evidence, and the page's path, are sent to that provider. It is off by default.
 
 ## Parallel lanes
 
@@ -144,23 +159,43 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
 
 ## The Claude Code mod
 
-An optional extra for Claude Code, installed as a second plugin from the same marketplace. It adds only what an MCP server cannot do in Claude Code, which draws no MCP Apps: a run pane beside the transcript, and a choice of model for lane agents. The `scenescout` plugin, its skill, its server, the `scout_status` text and the `live` and `login` prompts work the same without it, so an organisation that blocks mods loses nothing.
+An optional extra for Claude Code, installed as a second plugin from the same marketplace. It adds only what an MCP server cannot do in Claude Code, which draws no MCP Apps: a guided panel beside the transcript that starts a check, follows it and shows what it found with buttons rather than prompts, a question before Claude starts a check that may send things to your site, and a choice of model for lane agents. The `scenescout` plugin, its skill, its server, the `scout_status` text and the `live` and `login` prompts work the same without it, so an organisation that blocks mods loses nothing.
 
 ```text
 /plugin install scenescout@scenescout-marketplace
 /plugin install scenescout-mod@scenescout-marketplace
 ```
 
-- **Where it runs.** The Claude Code CLI and the Code tab of the Claude Desktop app, with Claude Code v2.1.287 or later. It does not run in the chat tab or in other clients, and draws nothing in the VS Code extension's chat panel or in `claude -p`, where `/scenescout-pane` prints the server's status text instead.
-- **The pane.** `/scenescout-pane` opens it. Every 2.5 seconds it asks the SceneScout server for the same data the `scout_status` pane shows: each session with its task and objective, open findings by severity, coverage, and a link to the live view. It has no image and no text field, and asks for no password. Esc closes it, and it stops polling once closed.
+- **Where it runs.** The Claude Code CLI and the Code tab of the Claude Desktop app, with Claude Code v2.1.287 or later. The Desktop app carries its own Claude Code, which can be older than your CLI: on a build without the question dialog or without a way to send to a running turn, the panel still works and those two parts are left out, and the server's own confirmation form still decides. It does not run in the chat tab or in other clients, and draws nothing in the VS Code extension's chat panel or in `claude -p`, where `/scenescout-guided` prints where the check stands and what to say to Claude next, and `/scenescout-pane` prints the server's status text.
+- **The guided panel.** `/scenescout-guided` opens it, and `/scenescout-pane` opens the same panel. The first time it opens it shows a three-panel tour (what it does, how it keeps your data safe, what you get), which **Skip the tour** or **Done** ends; that is remembered in the mod's own store, and **Take the 30-second tour** on the welcome screen shows it again. It starts on a welcome screen with **Check a site** and **How it keeps your data safe**, which shows [the answer to "Is it safe to run on my live site?"](Safety-model#is-it-safe-to-run-on-my-live-site); **Is it safe on a live site?** beside the care levels shows the same screen and comes back to your check. A new check asks for the address, what to check (sign-up and sign-in, forms, broken pages and links, how it looks on a phone, a journey in a sentence), whether you sign in, how careful to be ([care levels](Safety-model#care-levels-in-a-guided-check)) and how thorough, and says under your choice what that care level holds back. **Start** builds the plan on the SceneScout server and hands Claude only its id. With a sign-in, the panel first says whether your saved sign-in lasts the whole check ([how it is judged](Signing-in#how-long-a-login-lasts)): if it does, no sign-in window opens and **Sign in again** is there if you want one anyway; if not, the window opens first.
+- **Before a check that writes.** For *May create test data*, or *May submit forms* on a site that is not on your computer, the panel first shows what that care level may and may not do there. **Yes** then asks the server, which shows you its own confirmation form (with a code to type for test data). Only your answer in that form starts the check: the panel previews, it does not accept. If you go back or the form cannot be shown, the panel offers the same check as *Look only*.
+- **While it runs.** The panel shows what is happening now in one sentence and the few before it, each area with a tick, pages checked, time used out of time allowed, problems so far by impact, the newest problems, and an estimate of the clicking it saved with what the estimate is based on. **Watch it live** opens the live view; **Stop** asks Claude to finish and write what it has. A press while Claude is working goes into its running turn; otherwise it starts a turn of its own, marked as sent by the mod. The sessions, open findings and coverage the earlier run pane showed are listed below, and the panel polls the server every 2.5 seconds while it is open. Esc closes it.
+- **When something goes wrong.** The panel says it in one sentence with one button, in place of an error message: the SceneScout server does not answer (**Try again**, with a link to [Troubleshooting](Troubleshooting)); the site's address does not open, or the test browser could not be downloaded (**Try again**, which hands Claude the same plan again); the sign-in ran out part-way (**Sign in again**, which asks Claude to open the sign-in window and carry on); or the check reached its time limit and stopped before writing up what it found (**See all problems**). Claude is given the same sentence to tell you, so the chat says what the panel says.
+- **Results and one problem.** **See all problems** lists the findings as cards, worst first. A card shows the impact, what kind of problem it is, the page, the steps to repeat it, what was expected and what happened. **Not a bug** labels it through `scout_feedback` and keeps it; **Explain more** and **Check again** ask Claude. **See picture** opens the saved picture in your viewer, and **See it in the live view** opens the live view. In the desktop Code tab the panel also tries to draw the picture itself; if nothing shows, the links are the way to it. **Run again** repeats your last check, asking for its confirmation again where one applies.
+- **On a phone.** The mobile app draws no text field, so its panel has buttons alone: **Check a site** starts a message for you to finish with the address, and Claude asks the rest with the start form. Results, cards and **Run again** work as on the desktop.
+- **The question before Claude's own calls.** When Claude, not the panel, is about to call `scout_attach` in a mode that sends things to a site (`read-only`, `safe-write` or `destructive`), Claude Code asks you first; **Stop it**, or closing the question, refuses the call and tells Claude not to retry. A check you started or confirmed from the panel is not asked about twice. In `claude -p` there is nobody to ask, so such a call is refused there.
 - **Lane agents' model.** Set `lane_model` (`/plugin configure scenescout-mod@scenescout-marketplace`, or the `/config` row) to an alias such as `sonnet` or a full model id, and a subagent whose prompt names `scout_attach` or `scout_lane_report` starts on that model, over the one the planner chose. A fork keeps its parent's model. Left empty, which is the default, the mod does not handle subagents at all.
-- **Finding the server.** The pane calls the server named `scenescout` (how `scenescout install` registers it) or `plugin:scenescout:scenescout` (how the plugin starts it). If yours is named otherwise, set `mcp_server` to the name `/mcp` lists.
+- **Finding the server.** The panel calls the server named `scenescout` (how `scenescout install` registers it) or `plugin:scenescout:scenescout` (how the plugin starts it). If yours is named otherwise, set `mcp_server` to the name `/mcp` lists.
 
-**Trust.** A mod is JavaScript that runs inside Claude Code with your permissions, unsandboxed: it could read your files and environment and see your session. This one only calls the SceneScout server's status tool, draws the pane, and changes a lane's model when you set one; `claude plugin validate` on its directory lists every event it handles and every call it makes. Install it only if you are comfortable running it, and leave it out where your organisation's policy says no.
+### What it reaches
+
+The mod's row of the disclosure [issue #544](https://github.com/brunoboto96/SceneScout/issues/544) asks for; the plugin's and the desktop extension's rows are that issue's.
+
+| | The Claude Code mod |
+|---|---|
+| Network | None of its own. It calls the SceneScout MCP server through Claude Code's own connection: the status poll, building and confirming a plan, the cards and a card's label |
+| Processes | None |
+| Files | Reads and writes none. Its picture links point at files the server saved in the project's `.scenescout/` folder |
+| What it keeps | The panel's state for the session, in Claude Code's memory. Across sessions, one value in its own store (a file Claude Code keeps for the mod): whether you have seen or skipped the tour |
+| Model calls | None of its own. **Start**, **Stop**, **Explain more**, **Check again**, **Run again**, **Sign in again** and the report buttons send a message to Claude in your session, marked as sent by the mod |
+| Data sent anywhere | Nothing leaves the machine through the mod |
+| Asks you | Before Claude's own `scout_attach` in a mode that writes; your no refuses the call |
+
+**Trust.** A mod is JavaScript that runs inside Claude Code with your permissions, unsandboxed: it could read your files and environment and see your session. This one does only what the table says; `claude plugin validate` on its directory lists every event it handles and every call it makes, and `claude plugin test` on it mounts the panel on every surface. Install it only if you are comfortable running it, and leave it out where your organisation's policy says no.
 
 ## `scenescout check`: a gate in CI
 
@@ -206,6 +241,8 @@ Two rules measure something exactly that is a defect only under a convention the
 
 With no `--storage-state`, a route that sends the browser to the sign-in page is doing what it should for a visitor who is not signed in, so it is not an `auth-redirect` issue. Those routes are listed once under "Needs sign-in" (and as `needsSignIn` in `check.json`): "N routes need sign-in; give a role to cover them". Pass `--storage-state` with a signed-in session, such as a profile saved by `scenescout login`, to measure them. `--ignore-path` takes a route off that list. Given a session, a route that still sends the browser to sign-in means the session was lost or expired, and is an `auth-redirect` issue.
 
+A route inside the app that bot protection answers in the app's place (rate limiting part-way through a crawl is the usual case) is not the app either: nothing on it is checked, so its status and the challenge's own page are not issues. It is listed once under "Blocked by bot protection" (and as `blocked` in `check.json`), and a re-test of a finding on it is `not-reached`. A start page answered that way stops the check with exit 2 instead.
+
 ### Saved flows
 
 Every `.scenescout/flows/*.json` is replayed after the crawl with no model involved. A flow is the steps `scout_run_plan` takes, plus assertions:
@@ -222,7 +259,7 @@ Every `.scenescout/flows/*.json` is replayed after the crawl with no model invol
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#saved-flows) lists every step and target.
 
 ### Re-tests
 
@@ -264,11 +301,11 @@ An intended change is approved by running the check with `--baseline update` and
 
 **Where baselines live.** `.scenescout/baselines/` is ignored by git, so baselines kept there stay on the machine that took them. To share them, name a folder the project commits: `--baselines tests/visual` (the action's `baselines` input).
 
-**What keeps a picture repeatable.** Every picture is taken in a 1280×900 window at one picture pixel per CSS pixel, after a fresh page load from a blank page, with the page told to reduce motion, once its fonts have loaded, with CSS animations and transitions stopped before anything is measured and the text caret hidden. The picture is taken again, a frame later, until two in a row are the same, so a script still drawing after the load (a count-up, an entrance) is pictured once it has finished; a page that never holds still within the action limit keeps its last picture, and the report says so. Baselines are kept per browser: Chromium's are never compared with WebKit's. An element larger than the window is pictured where it is inside the window, and the report says so.
+**What keeps a picture repeatable.** Every picture is taken in a 1280×900 window at one picture pixel per CSS pixel, after a fresh page load from a blank page, with the page told to reduce motion, once its fonts have loaded, with CSS animations and transitions stopped before anything is measured and the text caret hidden. The picture is taken again, a frame later, until two in a row are the same, so a script still drawing after the load (a count-up, an entrance) is pictured once it has finished; a page that never holds still within the action limit keeps its last picture, and the report says so. A picture that differs from its baseline is taken once more from a fresh page load, and the second picture is the one judged: a real change shows on every load, while a browser now and then draws a page's text a pixel off for the whole of one load, which the next load does not repeat. When the second picture matches, the report's line for that target says the first was different and by how much, so a difference that shows on one load only, such as a first visit's, is still in view. Baselines are kept per browser: Chromium's are never compared with WebKit's. An element larger than the window is pictured where it is inside the window, and the report says so.
 
 **Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
 
-**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
 
 ### SARIF locations
 
@@ -304,7 +341,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -336,7 +373,7 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
 
 ### Starting from an earlier run
 
@@ -355,7 +392,7 @@ npx -y scenescout ci http://127.0.0.1:3000 --from-run last-run/ci.json --from-ru
 - **In a parallel run driven by an agent**, pass `scout_lane_brief {lanes, fromRun, fromRunMode}`; a relative path is read from the project directory.
 - **For every run.** `SCENESCOUT_FROM_RUN` and `SCENESCOUT_FROM_RUN_MODE` set them for every `ci` run and lane brief that does not name its own.
 
-What it measured on the benchmark apps is in [the benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/benchmark.md#starting-from-an-earlier-run-issue-418).
+What it measured on the benchmark apps is in [the benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/benchmark.md#starting-from-an-earlier-run-issue-418).
 
 ## `/scenescout qa` on a pull request
 
@@ -379,7 +416,7 @@ sequenceDiagram
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -396,7 +433,7 @@ Only the first line of a new comment is read. `show` replies with a picture of t
 
 ### The project's own check: `/scenescout qa check`
 
-A project without previews can still answer a comment. `/scenescout qa check [focus]` dispatches the project's own workflow (named by the repository variable `SCENESCOUT_QA_CHECK_WORKFLOW`) on the pull request's branch; that workflow builds the app, runs `scenescout check --record --video` and uploads its output folder. The comment workflow waits for the run, reads `check.json` from its artifact and replies with the verdict, each journey's pass or fail, the findings by severity, the first failing step, and a link to the run and the artifact, which holds `replay.html` and the journey videos. No model and no key are involved. Copy [examples/workflows/scenescout-qa-check.yml](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/examples/workflows/scenescout-qa-check.yml) as a start. The same people may start it, and forks are always refused, because a fork's branch is not in the repository to dispatch on. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md#the-projects-own-check-scenescout-qa-check) has the inputs, the artifact's name and the permissions.
+A project without previews can still answer a comment. `/scenescout qa check [focus]` dispatches the project's own workflow (named by the repository variable `SCENESCOUT_QA_CHECK_WORKFLOW`) on the pull request's branch; that workflow builds the app, runs `scenescout check --record --video` and uploads its output folder. The comment workflow waits for the run, reads `check.json` from its artifact and replies with the verdict, each journey's pass or fail, the findings by severity, the first failing step, and a link to the run and the artifact, which holds `replay.html` and the journey videos. No model and no key are involved. Copy [examples/workflows/scenescout-qa-check.yml](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/workflows/scenescout-qa-check.yml) as a start. The same people may start it, and forks are always refused, because a fork's branch is not in the repository to dispatch on. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#the-projects-own-check-scenescout-qa-check) has the inputs, the artifact's name and the permissions.
 
 ### Who may start a run
 
@@ -414,7 +451,7 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
 
 ## Filing findings as issues
 
@@ -485,4 +522,4 @@ After the check action, export its `check.json` the same way (after the ci actio
           GH_TOKEN: ${{ github.token }}
 ```
 
-Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).

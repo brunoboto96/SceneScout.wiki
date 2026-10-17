@@ -82,13 +82,25 @@ npx -y scenescout install --client cursor     # or vscode, codex, gemini, copilo
 /plugin install scenescout@scenescout-marketplace
 ```
 
-Then start a new chat to use SceneScout; the test browser downloads on first use (to have it ready beforehand: `npx -y scenescout install --browser-only`). The command becomes `/scenescout:scenescout`. A plugin's skill comes from this repository and its server from the latest npm release, so right after a release the two can differ for a short while; `/plugin marketplace update scenescout-marketplace` brings the skill up to date.
+Then start a new chat to use SceneScout; the test browser downloads on first use (to have it ready beforehand: `npx -y scenescout install --browser-only`). The command becomes `/scenescout:scenescout`. A plugin starts the server at the version the plugin was released with (`npx -y scenescout@<version> serve`), so a new release reaches you only when you update the plugin: `/plugin marketplace update scenescout-marketplace`. To follow the latest npm release instead, register the server by hand with `npx -y scenescout serve`.
 
-An optional second plugin, `scenescout-mod`, adds a run pane and a model setting for lane agents in the Claude Code CLI and the desktop Code tab: [The Claude Code mod](Ways-to-use-it#the-claude-code-mod).
+An optional second plugin, `scenescout-mod`, adds a guided panel and a model setting for lane agents in the Claude Code CLI and the desktop Code tab: [The Claude Code mod](Ways-to-use-it#the-claude-code-mod).
+
+### Without writing prompts: the guided panel
+
+If you would rather press buttons than write instructions, install the optional mod as well:
+
+```text
+/plugin install scenescout-mod@scenescout-marketplace
+```
+
+Then type `/scenescout-guided` in the Claude Code CLI or the Code tab of the Claude Desktop app. Press **Check a site**, type the address, tick what to check, choose how careful to be (*Look only* is the default and is safe on a live site) and press **Start**. The panel shows what it is doing in plain words while it runs, and at the end lists each problem with its steps, what was expected and what happened. Nothing that writes to your site starts without a confirmation that only you can give. [What the panel does, step by step](Ways-to-use-it#the-claude-code-mod).
 
 ### As a Claude Desktop extension
 
 Download `scenescout-X.Y.Z.mcpb` from the [latest release](https://github.com/brunoboto96/SceneScout/releases/latest) and open it, or in Claude Desktop choose Settings > Extensions > Advanced settings > Install Extension and pick the file. It is ready as soon as it is installed: start a new chat and ask *"Use SceneScout to test http://localhost:3000"*. Tell it which folder to keep its notes and report in, for example a new folder in Documents.
+
+To start without writing a prompt, pick **Check my site** from the extension's prompts in the chat: a short form asks for the address, what to check and how careful to be (*Look only*, the default, is safe on a live site), and the check ends with each problem as a card. **Is it safe to run on my live site?** answers that question first, in the same words as the guided panel. [All five guided prompts](Ways-to-use-it#guided-prompts-in-the-chat).
 
 The extension carries the engine, and the test browser downloads on first use: the first test says "Getting the test browser ready", downloads it once (about 200 MB) and carries on. No terminal step is needed. If the download fails, SceneScout says why and gives the command to run by hand, `npx -y scenescout install --browser-only`. `npx -y scenescout doctor` recognises the extension and checks it.
 
@@ -180,7 +192,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -226,6 +238,15 @@ The level is a contract that `scout_report` enforces for what the engine can see
 
 When the run was given tickets, the plain section answers them before listing the problems: for each ticket, every acceptance criterion as passed, failed or not tested. A failed criterion names the problems that show it, with their pictures; one not tested says why (the account used could not reach it, the run was only allowed to look, or it was outside what the run could check). A verdict the agent was not sure of is marked unsure.
 
+### The team report
+
+When the report is for other people, ask for the team report: say "make a team report", pick *Make a team report* in the chat's prompt menu, or press **Make a team report** on the guided panel's results. `scout_team_report` writes, inside `.scenescout/` and nowhere else:
+
+- `team-report.html`, one page that opens in any browser and prints cleanly: a cover (the site, the date, what was checked, the care level and how thorough), the plain summary, each problem this check found as a card with its picture, the ones marked "not a bug" listed apart, what the check did not test (the gap ledger) and blank lines for who checked, reviewed and approved it;
+- `team-report/`, the evidence folder beside it: the pictures, the same report as `report.md`, and `manifest.json` with every file's SHA-256, the SceneScout version and the check's times. The page lists the hashes of the pictures and the Markdown, so a reader can tell the files are the ones the report was made with.
+
+Making it again replaces the last team report, and removes only the evidence files the last one listed. Nothing is sent anywhere. The layout is built in for now: a template like `scenescout check --template` uses for a recorded check is not read for it.
+
 `scout_report {report}` chooses which parts a report carries: `both` (default) the plain section and then the technical report, `qa` the plain section alone, `dev` the technical report alone. It applies to the files `scout_report` writes; the live view's report always shows both.
 
 ### The technical report
@@ -243,7 +264,7 @@ It follows the plain section, worst first:
 | **Role capability matrix** | Which role could reach what, on a run with more than one role |
 | **Pace and lane calibration** | On a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed |
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/report.md) is a complete report from the demo app.
 
 ### A picture of each finding
 
@@ -257,7 +278,7 @@ Findings stay in `.scenescout/memory.json`. The next run skips states already co
 
 Every attach starts a small local page that shows each session: the tool it is running and for how long, the page it is on as a thumbnail, and a feed of what it just did. A call stuck past its time budget turns its card red. The report button shows the report as it stands mid-run.
 
-![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.25.0/examples/screenshots/live-view.png)
+![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.26.0/examples/screenshots/live-view.png)
 
 ```bash
 scenescout watch            # open the live view for the project in this folder
@@ -267,6 +288,8 @@ scenescout status           # the same information as text
 ### In the conversation
 
 Ask the agent how the run is going and it calls `scout_status`. In a client that renders MCP Apps, that puts a small pane in the conversation which refreshes itself every few seconds: each session's objective and task, open findings by severity, coverage, and a button that opens the live view. It shows nothing the live view does not, and loads nothing from outside. A client without MCP Apps gets the same as text, starting with the live view's address.
+
+In a guided check the pane also follows the check in plain words: one sentence for what is happening now and the few before it, each area you chose (waiting, checking, done or skipped), pages checked and time used against the plan's limits, problems so far by how much they matter, and the newest problems as cards with **Not a bug**, **Explain more** and **Check again**. It also shows roughly how much clicking the check saved you, always with what that figure is based on; the rates behind it are a rough default, not a measurement, and the figure never goes into a report. Where the client cannot take a message from the pane, **Explain more** and **Check again** show the words to say to the agent instead.
 
 ### Who can reach it
 

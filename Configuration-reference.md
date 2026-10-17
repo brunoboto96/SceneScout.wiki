@@ -7,13 +7,14 @@
 | Section | What is in it |
 |---|---|
 | [Commands](#commands) | Every `scenescout` command and its options, and the check's rules |
+| [The config file](#the-config-file) | What a team commits to cap what an agent, or a command, may do |
 | [Environment variables](#environment-variables) | What the server and each command read from the environment |
 | [GitHub Action inputs](#github-action-inputs) | The inputs and outputs of the check, ci and qa actions |
 | [Repository variables and secrets](#repository-variables-and-secrets-for-scenescout-qa) | What the `/scenescout qa` workflows read |
 | [`scout_login`](#scout_login-options) and [`scout_attach`](#scout_attach-options) options | What an agent can pass when it signs in or attaches |
 | [MCP prompts](#mcp-prompts) and [mod settings](#claude-code-mod-settings) | The prompts a client lists, and the optional Claude Code mod's settings |
 
-Every command-line option, environment variable, GitHub Action input, `/scenescout qa` repository setting, `scout_attach` option and MCP prompt, with its default. A test (`guide-test`, and `mcp-check` for `scout_attach`, `scout_login` and the MCP prompts) compares these tables with the code, so an option added or removed in one place and not the other fails the build. `scenescout --help` prints the same options in short.
+Every config key, command-line option, environment variable, GitHub Action input, `/scenescout qa` repository setting, `scout_attach` option and MCP prompt, with its default. A test (`guide-test`, and `mcp-check` for `scout_attach`, `scout_login` and the MCP prompts) compares these tables with the code, so an option added or removed in one place and not the other fails the build. `scenescout --help` prints the same options in short.
 
 An option takes its value after a space or an equals sign: `--fail-on high` or `--fail-on=high`. Relative paths are resolved from the directory the command runs in.
 
@@ -94,7 +95,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 | `--record` | `SCENESCOUT_RECORD`, else off | Keep a frame after each route visit and each saved-flow step, and write `replay.html` (role → journey → step) beside the report, with the frames in `replay-frames/`. Given alone it means `on`; `--record off` wins over the variable |
 | `--video` | off | Record a WebM of each saved flow, and only of the flows, into `replay-videos/`, played on `replay.html` beside the journey's steps. Given alone it means `on` |
-| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/docs/ci.md#a-test-report-from-a-template)) |
+| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#a-test-report-from-a-template)) |
 
 ### `scenescout ci`
 
@@ -230,10 +231,52 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 
 `refused-empty` is reported at medium instead when the empty state names something that no request on the page was for, since it may be about another section (see how-it-works).
 
+## The config file
+
+A JSON file a team commits to set what SceneScout may do, which no agent can loosen. Over MCP the agent chooses `scout_attach`'s arguments, and an argument wins over the environment; the config file is the one setting that wins over both. With no file, everything behaves as it always has ([Safety model](Safety-model#the-config-file-sets-the-limits-an-agent-cannot-loosen)).
+
+**Where it is read from.** The file `SCENESCOUT_CONFIG` names, else `.scenescout/config.json` in the directory the server or command was started in: for the MCP server, the folder the client starts it in (Claude Code starts it in the project you opened), and for `check`, `ci` and a first look (`scenescout <url>`), the directory they run in. The server reads it once, as it starts, so a change takes a restart. The project's own `.scenescout/config.json` (the attach's `projectPath`, or `--project`) is read too, and may only tighten what the first file allows: the agent chooses that folder, so a file there cannot be the lock on its own. `.scenescout/`'s own `.gitignore` leaves `config.json` out of what it ignores, so it is committed like saved flows.
+
+**What wins.** The file, then the environment, then an argument, where each may only tighten what came before:
+
+- An argument that asks for more than the file allows is refused, and the refusal names the file and the key. An attach is refused before any browser starts; `check`, `ci` and a first look exit 2.
+- A value from the environment, or a default, above the file's limit is lowered to it, and the attach or the command says so.
+- A key the file leaves out is as it is without a file.
+
+**A file that is not valid stops the server, or the command, as it starts,** naming the file and the key: an unknown key (a misspelt lock would look like a lock and do nothing), a key set twice (a reader would take the first value, and the second would apply), a value outside the ones below, or a list entry that is not one an argument could take. A file that is there but cannot be read, such as a directory or a link to a file that is missing, stops it too rather than counting as no file.
+
+```json
+{ "preset": "strict", "maxMode": "read-only" }
+```
+
+| Key | Values | Unset | What it does |
+|---|---|---|---|
+| `preset` | `strict` | none | Starts from a preset (below). A key set beside it replaces the preset's value for that key |
+| `maxMode` | `observe`, `read-only`, `safe-write`, `destructive` | no limit | The loosest write mode any attach, `check`, `ci` or first look may run in. An attach or `--mode` above it is refused; an attach that names no mode, and a command with no `--mode`, start in it when the default `read-only` is above it. The guided intake form and the chat's guided prompts offer no care level above it, and `scout_guided_plan` refuses one |
+| `requireGuidedPlan` | `true`, `false` | `false` | Holds the guided gate from the server's start: an attach above `observe` needs an accepted guided plan's `planId`, and `readPosts` or `trustedEmbeds` from an attach are refused, as when a plan has been built ([Safety model](Safety-model#care-levels-in-a-guided-check)). `ci` drives its own server, which reads the same file, so a `ci` run above `observe` is refused at its attach |
+| `readPosts` | a list of `"POST /path"` or `"POST https://host/path"` entries, at most 20 | no limit | The only POST endpoints an attach may name as reads, and the ones it gets when it names none. `[]` allows none. `SCENESCOUT_READ_POSTS` may narrow it; entries it names outside the list are left out. `check`, `ci` and a first look get the same list |
+| `trustedEmbeds` | a list of `https://host` origins, at most 10 | no limit | The only embedded-frame origins an attach may trust, and the ones it gets when it names none. `[]` allows none |
+| `dedup` | `rule`, `judge` | no limit | The most the dedup setting may be. `rule` keeps the model judge off: `dedup: "judge"` and `--dedup judge` are refused, and `SCENESCOUT_DEDUP=judge` and `ci`'s default are turned down to `rule` |
+| `evidence` | `inline`, `file`, `off` | no limit | The most a finding's picture may do. `file` keeps pictures out of the conversation; `off` takes none. An attach's `evidence` above it is refused, and a default above it is lowered |
+
+The presets:
+
+| Key | `strict` |
+|---|---|
+| `maxMode` | `"observe"` |
+| `requireGuidedPlan` | `true` |
+| `readPosts` | `[]` |
+| `trustedEmbeds` | `[]` |
+| `dedup` | `"rule"` |
+| `evidence` | `"file"` |
+
+`strict` is the one-line answer for a team that wants every agent to look only, with nothing named by an argument and nothing sent to a model but the agent's own conversation. A team that needs form submissions sets `"maxMode": "read-only"` beside it.
+
 ## Environment variables
 
 | Variable | Read by | |
 |---|---|---|
+| `SCENESCOUT_CONFIG` | the server, `check`, `ci`, a first look | The absolute path of the [config file](#the-config-file), read instead of `.scenescout/config.json` in the directory the server or command starts in. A path that is relative or not there stops the server or the command as it starts |
 | `SCENESCOUT_BROWSER` | the server, `check`, `ci`, `login`, `doctor` | The default browser: `chromium` (default), `firefox` or `webkit` |
 | `SCENESCOUT_BROWSER_DOWNLOAD` | the server | Whether an attach downloads the browser build it needs when it is missing: `auto` (default) downloads it once, except in CI, where `CI` or `GITHUB_ACTIONS` is set; `on` downloads in CI too; `off` never downloads and names the command to run instead |
 | `SCENESCOUT_ACTION_TIMEOUT_MS` | the server, `check`, `ci`, `login`, a first look | How long one action may take, 1000 to 120000 (default 5000). An option wins over it |
@@ -253,12 +296,17 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | `SCENESCOUT_RECORD` | the server, `check` | `on` keeps a frame after every action in every session, for teams that want each QA run recorded, and records every `check` (`replay.html`); `off` (default) does not. A `scout_attach` `record`, and `check --record`, win over it |
 | `CI` | the server | Set by CI services. When it is set (and not empty, `false` or `0`), finding pictures default to `file`, nothing opens in a browser by default, and an attach does not download a missing browser unless `SCENESCOUT_BROWSER_DOWNLOAD=on` |
 | `GITHUB_ACTIONS` | the server | Set by GitHub Actions. `true` counts as a CI job, as `CI` does |
-| `SCENESCOUT_READ_POSTS` | the server, `check`, `ci`, a first look | POST endpoints that only read, let out in `observe`: entries such as `POST /api/search`, separated by commas or new lines. Unset: none. A `scout_attach` `readPosts` wins over it |
+| `SCENESCOUT_READ_POSTS` | the server, `check`, `ci`, a first look | POST endpoints that only read, let out in `observe`: entries such as `POST /api/search`, separated by commas or new lines. Unset: none. A `scout_attach` `readPosts` wins over it. Not read while a guided plan is open in the server |
+| `SCENESCOUT_STRICT_WRITES` | the server, `check`, `ci`, a first look | `1` judges whether a write is destructive with the strict classifier: identifiers split into words (`/api/deleteUser`, `UserService.DeleteUser`, `productDelete`), the query's command keys (`?action=delete`), the whole body, and more verbs (cancel, refund, terminate, disable, trash, erase). Unset or `0`: the standard classifier. Any other value stops the attach with an error. It refuses far more than the standard classifier, lets out three of its false alarms, and is read while a guided plan is open ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
+| `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS` | the server, `check`, `ci`, a first look | `1` refuses, in `observe` and `read-only`, a page load whose address is a destructive command (`/items/3/delete`, `/orders/3/cancel`, `?action=delete`). Unset or `0`: such a link is followed like any other. Any other value stops the attach with an error ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
+| `SCENESCOUT_AUTH_POSTS` | the server, `check`, `ci`, a first look | The only POSTs that count as signing in, in every mode: entries such as `POST /api/login` or `POST https://idp.example.com/oauth/token`, separated by commas or new lines, written as `SCENESCOUT_READ_POSTS` entries are. Unset or empty: sign-in is recognised by its path. A listed endpoint is still refused when it looks destructive (to the strict classifier when `SCENESCOUT_STRICT_WRITES` is on) or carries a method override naming another method. Not read while a guided plan is open ([Safety model](Safety-model#what-counts-as-signing-in-in-observe)) |
 | `SCENESCOUT_PROJECTS_DIR` | the server | The absolute folder that holds one folder per tested site, for an attach with no `projectPath` and a client with no workspace folder. Default: `SceneScout` in the documents folder (`~/Documents` on macOS, `%USERPROFILE%\Documents` on Windows, `XDG_DOCUMENTS_DIR` else `~/Documents` on Linux). `off` makes `projectPath` required. A `scout_attach` `projectPath` wins over it |
 | `USERPROFILE` | the server | Windows: the folder whose `Documents` holds the default `SceneScout` folder |
 | `XDG_DOCUMENTS_DIR` | the server | Linux: the documents folder that holds the default `SceneScout` folder, read before `~/.config/user-dirs.dirs` |
 | `SCENESCOUT_TICKET_DIRS` | the server | Folders outside the project that `scout_tickets` may read a ticket file from, as absolute paths separated as in `PATH` (`:`, or `;` on Windows). Unset: a ticket file is read only from inside the project folder. An entry that is relative or starts with `~` stops the server as it starts, with a message naming it; a folder that is not there is named in a warning as the server starts, and no ticket is read from it until it is; an empty entry is skipped ([Safety model](Safety-model#the-project-folder-is-the-trust-boundary)) |
-| `SCENESCOUT_DEDUP` | the server | `judge` asks a model, with a key below, whether a filing the dedup rule keeps apart from everything recorded is one of the open findings on its page; `rule` (default) does not. A `scout_attach` `dedup` wins over it |
+| `SCENESCOUT_UPLOAD_ALLOW` | the server | Files `scout_upload` may send although they look like credentials (a dotfile, `.env*`, a key, anything under `.ssh`, `.aws` and the like), as exact absolute paths separated as in `PATH`. Unset: none is sent. Only the files named, never a folder; each must still be inside the project. A relative entry or one starting with `~` stops the server as it starts ([Safety model](Safety-model#what-is-written-to-disk)) |
+| `SCENESCOUT_STORAGE_STATE_ALLOW` | the server | Storage-state files `scout_attach` `storageStatePath` may read from outside the project, as exact absolute paths separated as in `PATH`. Unset: only files inside the project are read. `ci` adds the file `--storage-state` names for its own server. A relative entry or one starting with `~` stops the server as it starts |
+| `SCENESCOUT_DEDUP` | the server | `judge` asks a model, with a key below, whether a filing the dedup rule keeps apart from everything recorded is one of the open findings on its page; `rule` (default) does not. A `scout_attach` `dedup: "rule"` wins over it; `dedup: "judge"` from a tool call does not switch the judge on unless this variable already says `judge` |
 | `SCENESCOUT_DEDUP_PROVIDER` | the server | `anthropic` or `openai`: which key the dedup judge uses when both are set |
 | `SCENESCOUT_FROM_RUN` | the server, `ci` | An earlier run's `ci.json` or project directory, for every `ci` run and `scout_lane_brief` that does not name its own: the run starts from that run's record. Unset (default): a fresh run. `--from-run` and the brief's `fromRun` win over it |
 | `SCENESCOUT_FROM_RUN_MODE` | the server, `ci` | `continue` (default) or `replay`: how a run that starts from an earlier one uses its record. `--from-run-mode` and the brief's `fromRunMode` win over it |
@@ -387,7 +435,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.25.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
@@ -453,8 +501,8 @@ What an agent can pass when it attaches a session. You rarely set these by hand;
 | `url` | (required) | The app's base URL |
 | `projectPath` | the client's workspace folder, else a folder for the site | The project's absolute path; `.scenescout/` lives here. Given, it always wins. Left out, a client that offers a workspace folder gets that; otherwise each tested site gets its own folder under `SCENESCOUT_PROJECTS_DIR`, by default `Documents/SceneScout/<host>/` (`localhost-3000` for `http://localhost:3000`), created on first use and named in the attach's result. That default is refused when it would sit inside a git repository below your home folder; a home folder that is itself a repository does not count |
 | `role` | none | Sign in with the login saved for this role. Not with `storageStatePath` |
-| `storageStatePath` | none | A Playwright storage-state file. Not with `role` |
-| `mode` | `read-only` | `observe`, `read-only`, `safe-write` or `destructive` ([Safety model](Safety-model)) |
+| `storageStatePath` | none | A Playwright storage-state file inside the project, or one `SCENESCOUT_STORAGE_STATE_ALLOW` lists. Not with `role` |
+| `mode` | `read-only`, or the config's `maxMode` when that is stricter | `observe`, `read-only`, `safe-write` or `destructive` ([Safety model](Safety-model)). Above the [config file](#the-config-file)'s `maxMode`, the attach is refused |
 | `session` | `default` | The session's name, for several roles or lanes at once |
 | `browser` | `SCENESCOUT_BROWSER`, else `chromium` | `chromium`, `firefox` or `webkit` |
 | `headed` | `false` | Show the browser window |
@@ -469,7 +517,7 @@ What an agent can pass when it attaches a session. You rarely set these by hand;
 | `readPosts` | `SCENESCOUT_READ_POSTS`, else none | POST endpoints that only read (`"POST /api/search"`, `"POST https://api.example.com/query"`), let out in `observe` only. Exact paths, `*` for one path segment, at most 20 ([Safety model](Safety-model#post-endpoints-that-only-read)) |
 | `actionTimeoutMs` | `SCENESCOUT_ACTION_TIMEOUT_MS`, else `5000` | 1000 to 120000 |
 | `navTimeoutMs` | `SCENESCOUT_NAV_TIMEOUT_MS`, else `20000` | 1000 to 300000 |
-| `dedup` | `SCENESCOUT_DEDUP`, else `rule` | `judge` asks a model whether a filing the rule keeps apart from everything recorded is one of the open findings on its page; it needs a key in the server's environment and sends the findings' titles, categories and evidence, and the page's path, to the provider. For the whole run |
+| `dedup` | `SCENESCOUT_DEDUP`, else `rule` | `judge` asks a model, only when `SCENESCOUT_DEDUP=judge` is in the server's environment (the argument alone is refused with a note); it asks whether a filing the rule keeps apart from everything recorded is one of the open findings on its page; it needs a key in the server's environment and sends the findings' titles, categories and evidence, and the page's path, to the provider. For the whole run |
 | `planId` | none | The guided plan this attach carries out (`gp-…`). Once any guided plan is built in the server, an attach above `observe` needs an accepted plan's id, in no mode above the plan's and on the plan's site. While a plan is open, an attach passing `readPosts` or `trustedEmbeds` is refused, and a plan no session carries any more must be confirmed again ([Safety model](Safety-model#care-levels-in-a-guided-check)) |
 | `open` | `SCENESCOUT_OPEN`, else by context | `live`, `report`, `both` or `none`: open the live view on this attach and `report.html` when `scout_report` writes it. Unset, both open on a local desktop session, headed or headless, and nothing opens in CI, over SSH, or on Linux with no display |
 
@@ -482,6 +530,11 @@ Clients that list the server's prompts offer these as commands, beside `scout_pl
 | `explore` | `url` (optional), `level` (optional), `focus` (optional) | Start an exploratory session: load the method, and use whatever of the address, level and focus was given. With no arguments, ask the plain questions first |
 | `live` | none | Return the loopback live-view URL for the current session. Where the host can open a URL, it may open that address |
 | `login` | `role` (required), `url` (optional) | Call `scout_login` for that role and wait the way that tool waits. The person signs in in the window it opens. `url` is the app's address when you have it |
+| `check-my-site` | `url` (optional) | Shown as *Check my site*. Call `scout_intake` (with the address when given), follow the guided plan it returns, show progress with `scout_status`, and end with `scout_cards` and the follow-up prompts. Never choose a care level for the person. An address with a user name, password or token in it, or with a space, line break or hidden character, is refused without being repeated |
+| `recheck` | none | Shown as *Re-check after a fix*. Attach in `observe` only, list the open findings with `scout_verify`, re-test each and record its verdict, then show the cards that changed |
+| `team-report` | none | Shown as *Make a team report*. Call `scout_team_report` and say where `team-report.html` and its evidence folder are; nothing is sent anywhere |
+| `file-tickets` | `to` (optional) | Shown as *File problems as tickets*. `to` is `github` or `jira`. Files nothing from the chat: show the cards, then give the `scenescout export` command a developer runs (a dry run unless `--yes`), and never ask for a token |
+| `is-it-safe` | none | Shown as *Is it safe to run on my live site?*. Reply with the guided safety explainer word for word, calling no tool |
 
 ## Claude Code mod settings
 
