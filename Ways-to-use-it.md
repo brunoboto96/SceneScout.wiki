@@ -62,8 +62,8 @@ Invoke the skill with no flags (`/scenescout`, or the `explore` prompt with no a
 | The address | The URL the session attaches to |
 | A way of signing in | A browser window opens, you sign in as you normally would, and the session attaches with the saved login (role `user`). No sign-in: the session attaches signed out |
 | Tickets or a description | The session's objective, and the area it keeps to. Tickets are also read for their acceptance criteria, and the report answers each one. "Everything" explores the whole site |
-| Real data: yes, or not sure | `observe`: nothing but `GET` requests leave the page, so nothing is created or changed |
-| Real data: no | `read-only`: ordinary forms are submitted, deletes and other destructive requests are blocked |
+| Real data: yes, or not sure | `observe`: only `GET`, `HEAD` and `OPTIONS` requests leave the page, signing in and any `POST` you named as a read apart, so no other form that posts reaches the server. A link that acts when opened (an unsubscribe link) is still followed |
+| Real data: no | `read-only`: ordinary forms are submitted and can create or change a record; `PUT`, `PATCH`, `DELETE` and requests that look destructive are blocked |
 
 Where your client can show a form (MCP elicitation in form mode, as Claude Code and VS Code offer), the agent calls `scout_intake` and you get the guided start as one form instead:
 
@@ -104,7 +104,7 @@ An address with a user name, password or token in it, or with a space, line brea
 SceneScout needs only a URL, but it does better from inside the app's repository:
 
 - **Next to the code** (recommended). `scout_scan` reads routes from the source: file-based routing (Next.js, SvelteKit, Nuxt) and router configuration written in code (React Router, Vue Router, Angular). Coverage is then measured against the app's real routes, not only what happened to be linked, and the agent can read the component behind a finding and name the file and the fix.
-- **Against a remote URL**, from any folder (an empty `qa/` folder is fine; memory and the report are kept there). Routes come from same-origin links only. With no source to confirm the target is a development app, the method attaches in `observe` mode, where nothing but `GET` requests leave the page, unless you say form submissions are acceptable there.
+- **Against a remote URL**, from any folder (an empty `qa/` folder is fine; memory and the report are kept there). Routes come from same-origin links only. With no source to confirm the target is a development app, the method attaches in `observe` mode, where no form that posts reaches the server (signing in, and a `POST` you named as a read, aside), unless you say form submissions are acceptable there.
 
 ### Things worth asking for
 
@@ -159,7 +159,7 @@ Practical limits:
 - Lanes share one store per project: a record one lane created can be edited by another in `safe-write`, and markup typed by one lane is caught when another lane opens the page that renders it.
 - A saved login serves any number of sessions of that role, each in its own browser.
 
-[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
+[How it works](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/how-it-works.md#5-a-run-split-across-parallel-lanes) has the sequence in a diagram.
 
 ## The Claude Code mod
 
@@ -181,21 +181,29 @@ An optional extra for Claude Code, installed as a second plugin from the same ma
 - **Lane agents' model.** Set `lane_model` (`/plugin configure scenescout-mod@scenescout-marketplace`, or the `/config` row) to an alias such as `sonnet` or a full model id, and a subagent whose prompt names `scout_attach` or `scout_lane_report` starts on that model, over the one the planner chose. A fork keeps its parent's model. Left empty, which is the default, the mod does not handle subagents at all.
 - **Finding the server.** The panel calls the server named `scenescout` (how `scenescout install` registers it) or `plugin:scenescout:scenescout` (how the plugin starts it). If yours is named otherwise, set `mcp_server` to the name `/mcp` lists.
 
-### What it reaches
+## What it reaches
 
-The mod's row of the disclosure [issue #544](https://github.com/brunoboto96/SceneScout/issues/544) asks for; the plugin's and the desktop extension's rows are that issue's.
+What each way of installing SceneScout touches on your machine and on the network. The Claude Code plugin and the desktop extension run the same MCP server, so they differ only in how it starts. The mod runs no server of its own.
 
-| | The Claude Code mod |
-|---|---|
-| Network | None of its own. It calls the SceneScout MCP server through Claude Code's own connection: the status poll, building and confirming a plan, the cards and a card's label |
-| Processes | None |
-| Files | Reads and writes none. Its picture links point at files the server saved in the project's `.scenescout/` folder |
-| What it keeps | The panel's state for the session, in Claude Code's memory. Across sessions, one value in its own store (a file Claude Code keeps for the mod): whether you have seen or skipped the tour |
-| Model calls | None of its own. **Start**, **Stop**, **Explain more**, **Check again**, **Run again**, **Sign in again** and the report buttons send a message to Claude in your session, marked as sent by the mod |
-| Data sent anywhere | Nothing leaves the machine through the mod |
-| Asks you | Before Claude's own `scout_attach` in a mode that writes; your no refuses the call |
+| | The plugin (Claude Code) | The desktop extension | The mod |
+|---|---|---|---|
+| How it starts | Claude Code runs `npx -y scenescout@<version> serve`, the version the plugin was released with | Claude Desktop runs the server from the extension's own files with its built-in Node | Claude Code loads its hooks module |
+| Network: the app | The site under test, and whatever its pages load, from a real browser. Every request a page sends is judged by the session's write mode ([Safety model](Safety-model)); `scout_request` reaches the site's own origin only | Same as the plugin | None of its own |
+| Network: downloads | The npm registry, when `npx` fetches the package the first time (npm caches it). Playwright's download servers, once, for the browser build an attach needs (the headless Chromium build is about 200 MB) unless `SCENESCOUT_BROWSER_DOWNLOAD` is `off`; in CI only when it is `on` | Playwright's download servers, as for the plugin. Nothing from npm | None |
+| Network: a model | None by default. The duplicate judge sends two findings' text to a model provider only when the server's environment has `SCENESCOUT_DEDUP=judge` and a provider key; an agent cannot switch it on | Same as the plugin | None of its own. Its buttons send a message to Claude in your session, marked as sent by the mod |
+| Network: anything else | No telemetry and no update check | Same | Nothing |
+| A port | The live view, on `127.0.0.1` at a port the system picks, with a token on every path, opened at the first attach. `SCENESCOUT_LIVE=off` keeps it closed | Same | None |
+| Processes | The server; a browser per session (a visible window for `scout_login`); Playwright's installer for a download; the platform's opener for the live view and the report; and at start and after a failed launch, `ps` (not on Windows) to find browsers an earlier crashed server left, of which it ends only those it launched itself | Same, without `npx` | None |
+| Your default browser | Opens the live view as a session attaches and the report when it is written, on a desktop session; not in CI, over SSH or with no display. `SCENESCOUT_OPEN=none` stops it, though an attach's own `open` argument wins over it | Same | Opens a finding's picture or the live view when you press its link |
+| Files written | `.scenescout/` in the project folder: memory, findings, notes, reports, saved logins (owner-only) and the live view's token. The browser builds in Playwright's cache folder. The browser's own temporary profile while it runs | Same | None. Claude Code keeps one value for it: whether you have seen the tour |
+| Files read | In the project folder: its source when `scout_scan` runs, a file `scout_upload` names, a ticket file (or one in a folder `SCENESCOUT_TICKET_DIRS` names), a storage state, and `.scenescout/config.json`. Also the config file in the folder the server started in, or the one `SCENESCOUT_CONFIG` names | Same | None |
+| The project folder | The `projectPath` the agent names, else the folder your client offers as its workspace, else `Documents/SceneScout/<site>` (`SCENESCOUT_PROJECTS_DIR` moves or turns that off). It is the fence for uploads and ticket files, and the agent chooses it: [the project folder is the trust boundary](Safety-model#the-project-folder-is-the-trust-boundary) | Same | Not applicable |
 
-**Trust.** A mod is JavaScript that runs inside Claude Code with your permissions, unsandboxed: it could read your files and environment and see your session. This one does only what the table says; `claude plugin validate` on its directory lists every event it handles and every call it makes, and `claude plugin test` on it mounts the panel on every surface. Install it only if you are comfortable running it, and leave it out where your organisation's policy says no.
+The command-line tools reach further, and only when you run them: `scenescout ci` sends the run to the model provider whose key it is given, `scenescout export` files findings in GitHub or Jira, and the `/scenescout qa` workflows call GitHub's API. The MCP server never starts any of them itself.
+
+The mod in more detail: it calls the SceneScout MCP server through Claude Code's own connection (the status poll, building and confirming a plan, the cards and a card's label), keeps the panel's state in Claude Code's memory for the session, and asks you before Claude's own `scout_attach` in a mode that writes; your no refuses the call.
+
+**Trust in the mod.** A mod is JavaScript that runs inside Claude Code with your permissions, unsandboxed: it could read your files and environment and see your session. This one does only what the table says; `claude plugin validate` on its directory lists every event it handles and every call it makes, and `claude plugin test` on it mounts the panel on every surface. Install it only if you are comfortable running it, and leave it out where your organisation's policy says no.
 
 ## `scenescout check`: a gate in CI
 
@@ -259,7 +267,7 @@ Every `.scenescout/flows/*.json` is replayed after the crawl with no model invol
 }
 ```
 
-A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#saved-flows) lists every step and target.
+A step that breaks fails the gate (`flow-step-failed`, high) naming the flow and the step. By default flows replay under observe's rule, so they send no HTTP write whatever `--mode` says; `--flow-writes allow` lets them submit forms under `--mode`. `flows/*.json` is the one part of `.scenescout/` that git does not ignore, so flows are committed with the project. The [flow format](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md#saved-flows) lists every step and target.
 
 ### Re-tests
 
@@ -305,7 +313,7 @@ An intended change is approved by running the check with `--baseline update` and
 
 **Why 0.1% and not 0.** Two pictures of an unchanged page taken by one browser build on one machine compare at 0%, but a run on another machine, or after a browser or font update, can anti-alias text and curved edges a pixel differently, and a gate that fails on that noise teaches a team to ignore it. 0.1% is 1,152 pixels of a 1280×900 page and 64 of a 320×200 picture, so a smaller change, such as a character of small text on a large element, passes unless you lower the threshold: `--baseline-threshold 0` counts every changed pixel (one whose colour differs by more than 8 in 255 on a channel), and a change of size always counts.
 
-**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
+**What can still differ.** Each operating system draws text differently, so a baseline taken on a laptop seldom matches a picture taken on a Linux runner: take baselines where the check runs (the report says when one was taken on another system). Content that changes by itself, such as dates, counters, random images, video or animation driven by script, changes the picture: keep a baseline of a steadier element, or raise `--baseline-threshold`. [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md#visual-baselines) shows how to take baselines on the runner.
 
 ### SARIF locations
 
@@ -341,7 +349,7 @@ jobs:
           fail-on: high
 ```
 
-`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
+`@v3` follows the latest 3.x release; pin an exact tag (`@v3.14.0`) or that release's commit SHA to make each upgrade a reviewed change. Every CLI option is an input of the same name; the action's own inputs and its outputs are in the [configuration reference](Configuration-reference#action-check). [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md) has GitLab CI, CircleCI and plain shell versions.
 
 ## `scenescout ci`: an unattended exploratory run
 
@@ -373,7 +381,7 @@ The GitHub Action is `brunoboto96/SceneScout/ci`, with the key passed in the ste
           max-minutes: "20"
 ```
 
-Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
+Give the job a `timeout-minutes` of at least `max-minutes` plus 5, plus the time of the steps before it. A pull request from a fork gets no secrets, so run this on pushes, on a schedule, or on pull requests from the same repository. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md#an-unattended-exploratory-run) covers costs and output formats.
 
 ### Starting from an earlier run
 
@@ -392,7 +400,7 @@ npx -y scenescout ci http://127.0.0.1:3000 --from-run last-run/ci.json --from-ru
 - **In a parallel run driven by an agent**, pass `scout_lane_brief {lanes, fromRun, fromRunMode}`; a relative path is read from the project directory.
 - **For every run.** `SCENESCOUT_FROM_RUN` and `SCENESCOUT_FROM_RUN_MODE` set them for every `ci` run and lane brief that does not name its own.
 
-What it measured on the benchmark apps is in [the benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/benchmark.md#starting-from-an-earlier-run-issue-418).
+What it measured on the benchmark apps is in [the benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/benchmark.md#starting-from-an-earlier-run-issue-418).
 
 ## `/scenescout qa` on a pull request
 
@@ -416,7 +424,7 @@ sequenceDiagram
 
 ### Set it up
 
-1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
+1. Copy [examples/workflows/scenescout-qa.yml](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/examples/workflows/scenescout-qa.yml) to `.github/workflows/`. It is pinned to the release it shipped with; keep both `brunoboto96/SceneScout/qa` and `brunoboto96/SceneScout/ci` on the same exact tag, never `@v3` or a branch.
 2. Add the model key as a repository secret (`OPENAI_API_KEY` in the template; for Anthropic, rename it in the `qa` job's `env`).
 3. Tell it where the preview is, if the deployments API does not already say: set the repository variable `SCENESCOUT_QA_PREVIEW_URL` to a template such as `https://pr-{pr}.preview.example.com`.
 
@@ -433,7 +441,7 @@ Only the first line of a new comment is read. `show` replies with a picture of t
 
 ### The project's own check: `/scenescout qa check`
 
-A project without previews can still answer a comment. `/scenescout qa check [focus]` dispatches the project's own workflow (named by the repository variable `SCENESCOUT_QA_CHECK_WORKFLOW`) on the pull request's branch; that workflow builds the app, runs `scenescout check --record --video` and uploads its output folder. The comment workflow waits for the run, reads `check.json` from its artifact and replies with the verdict, each journey's pass or fail, the findings by severity, the first failing step, and a link to the run and the artifact, which holds `replay.html` and the journey videos. No model and no key are involved. Copy [examples/workflows/scenescout-qa-check.yml](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/workflows/scenescout-qa-check.yml) as a start. The same people may start it, and forks are always refused, because a fork's branch is not in the repository to dispatch on. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#the-projects-own-check-scenescout-qa-check) has the inputs, the artifact's name and the permissions.
+A project without previews can still answer a comment. `/scenescout qa check [focus]` dispatches the project's own workflow (named by the repository variable `SCENESCOUT_QA_CHECK_WORKFLOW`) on the pull request's branch; that workflow builds the app, runs `scenescout check --record --video` and uploads its output folder. The comment workflow waits for the run, reads `check.json` from its artifact and replies with the verdict, each journey's pass or fail, the findings by severity, the first failing step, and a link to the run and the artifact, which holds `replay.html` and the journey videos. No model and no key are involved. Copy [examples/workflows/scenescout-qa-check.yml](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/examples/workflows/scenescout-qa-check.yml) as a start. The same people may start it, and forks are always refused, because a fork's branch is not in the repository to dispatch on. [The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md#the-projects-own-check-scenescout-qa-check) has the inputs, the artifact's name and the permissions.
 
 ### Who may start a run
 
@@ -451,7 +459,7 @@ Setting any of them replaces the owners default, so include yourself. A commente
 
 Pull requests from forks are refused by default, with a reply saying why. `SCENESCOUT_QA_ALLOW_FORKS=true` allows them; the key job still runs no fork code, but the preview's pages, which the fork's author wrote, are what the model reads. The run stays in `read-only` mode either way.
 
-[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
+[The full reference](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md#a-qa-review-from-a-pull-request-comment) covers the reactions and replies, the jobs and their permissions, and the costs. Why it is shaped this way: [ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md).
 
 ## Filing findings as issues
 
@@ -522,4 +530,4 @@ After the check action, export its `check.json` the same way (after the ci actio
           GH_TOKEN: ${{ github.token }}
 ```
 
-Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).
+Every option and variable is in the [configuration reference](Configuration-reference#scenescout-export). Why it works this way: [ADR 18](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/adr/0018-an-export-files-each-finding-once-and-only-when-asked.md).

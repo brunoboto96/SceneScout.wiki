@@ -23,7 +23,7 @@ npx -y scenescout http://localhost:3000
 No model, no API key, no MCP client and no setup step. It does three things:
 
 1. **The browser, if it is missing.** It downloads the headless Chromium build once (about 200 MB) and changes nothing else on the machine: no skill, no MCP server registration, no command on your PATH.
-2. **A look that sends nothing.** It runs in `observe` mode, so nothing but reads leaves the page, signing in and refreshing a token apart. It visits the start page and the pages it finds by following links, up to 20 pages and starting none after 3 minutes, and measures each one by the [check rules](Configuration-reference#check-rules): failed requests, uncaught errors, dead ends, controls covered or out of reach, fields with no label, contrast and more. It fills in no form and reads nothing from the folder it runs in.
+2. **A look that sends no form.** It runs in `observe` mode, so only `GET`, `HEAD` and `OPTIONS` requests leave the page, signing in, refreshing a token and any `POST` named as a read in `SCENESCOUT_READ_POSTS` apart. It visits the start page and the pages it finds by following links, up to 20 pages and starting none after 3 minutes, and measures each one by the [check rules](Configuration-reference#check-rules): failed requests, uncaught errors, dead ends, controls covered or out of reach, fields with no label, contrast and more. It fills in no form, and reads nothing from the folder it runs in but the [config file](Configuration-reference#the-config-file), which can only make it stricter. A link is opened like any page, so a link that changes something just by being opened (an unsubscribe link) would act: point a first look at pages whose links are safe to open.
 3. **A report.** It writes `scenescout-report/report.md` (and `check.json`) in the current folder, then prints a summary that opens with the three issues to look at first. It writes only into a `scenescout-report/` that is new, empty or an earlier first look's; any other folder of that name is left alone, and `--out` names another. On the demo app below:
 
 ```text
@@ -56,7 +56,7 @@ What the engine adds to an agent with a browser:
 
 - **A structured view instead of screenshots.** A snapshot lists every element with its role, name, state (pressed, selected, checked, expanded) and layout box, what the page announces in its alert and status regions, and a line on what the main area holds. Overlapping controls, a button pushed off-screen or an image that failed to load are computed from the page, not guessed from pixels.
 - **Checks after every action.** Console errors, uncaught exceptions, failed requests and HTTP errors are reported with each tool result, along with checks for a page that contradicts the server (an empty list after a refused request, "Saved" after a refused save).
-- **A write policy on the network.** By default nothing existing is changed or deleted, whatever the agent clicks. See the [safety model](Safety-model).
+- **A write policy on the network.** Every request the page sends is judged against the session's write mode, whatever the agent clicks, and a refused one never reaches the server. On a local app the default, `read-only`, refuses `PUT`, `PATCH`, `DELETE` and requests that look destructive, and lets an ordinary form post through, which can create a record or change one. See the [safety model](Safety-model) for each mode and what none of them sees.
 - **Memory across runs.** Pages, findings and notes are kept in `.scenescout/` in the project, so the next run starts from what the last one learned.
 - **A report that says what was not tested.** Its gap ledger lists routes never visited, forms never submitted and pages never audited, and at the `extensive` level the report refuses to finish while any remain.
 
@@ -192,7 +192,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -264,7 +264,7 @@ It follows the plain section, worst first:
 | **Role capability matrix** | Which role could reach what, on a run with more than one role |
 | **Pace and lane calibration** | On a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed |
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.26.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/examples/report.md) is a complete report from the demo app.
 
 ### A picture of each finding
 
@@ -278,7 +278,7 @@ Findings stay in `.scenescout/memory.json`. The next run skips states already co
 
 Every attach starts a small local page that shows each session: the tool it is running and for how long, the page it is on as a thumbnail, and a feed of what it just did. A call stuck past its time budget turns its card red. The report button shows the report as it stands mid-run.
 
-![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.26.0/examples/screenshots/live-view.png)
+![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.27.0/examples/screenshots/live-view.png)
 
 ```bash
 scenescout watch            # open the live view for the project in this folder
