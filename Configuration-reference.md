@@ -95,7 +95,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 | `--record` | `SCENESCOUT_RECORD`, else off | Keep a frame after each route visit and each saved-flow step, and write `replay.html` (role → journey → step) beside the report, with the frames in `replay-frames/`. Given alone it means `on`; `--record off` wins over the variable |
 | `--video` | off | Record a WebM of each saved flow, and only of the flows, into `replay-videos/`, played on `replay.html` beside the journey's steps. Given alone it means `on` |
-| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/ci.md#a-test-report-from-a-template)) |
+| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/ci.md#a-test-report-from-a-template)) |
 
 ### `scenescout ci`
 
@@ -104,7 +104,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--provider` | the one whose key is set | `anthropic` or `openai`. Required when both keys are set |
 | `--model` | `claude-sonnet-5` or `gpt-6-luna` | The model id |
 | `--effort` | `low` | `none` (OpenAI only), `low`, `medium`, `high`, `xhigh` or `max` |
-| `--base-url` | the provider's own API | Another endpoint implementing the same API. Must be https, or plain http to `127.0.0.1` or `localhost` |
+| `--base-url` | the provider's own API | Another endpoint implementing the same API. Must be https, or plain http to `127.0.0.1` or `localhost`, with no credentials, query or fragment |
 | `--max-turns` | `80` | The most model calls |
 | `--max-tokens` | `3000000` | The most tokens, input and output, over the run |
 | `--max-minutes` | `20` | The most minutes of exploration; the report is written after |
@@ -311,6 +311,7 @@ The presets:
 | `SCENESCOUT_STORAGE_STATE_ALLOW` | the server | Storage-state files `scout_attach` `storageStatePath` may read from outside the project, as exact absolute paths separated as in `PATH`. Unset: only files inside the project are read. `ci` adds the file `--storage-state` names for its own server. A relative entry or one starting with `~` stops the server as it starts |
 | `SCENESCOUT_DEDUP` | the server | `judge` asks a model, with a key below, whether a filing the dedup rule keeps apart from everything recorded is one of the open findings on its page; `rule` (default) does not. A `scout_attach` `dedup: "rule"` wins over it; `dedup: "judge"` from a tool call does not switch the judge on unless this variable already says `judge` |
 | `SCENESCOUT_DEDUP_PROVIDER` | the server | `anthropic` or `openai`: which key the dedup judge uses when both are set |
+| `SCENESCOUT_DEDUP_BASE_URL` | the server | The API root the dedup judge sends its key and questions to, for a private endpoint that speaks the chosen provider's API (the same rules as `ci --base-url`: https, or plain http only to `127.0.0.1` or `localhost`, no credentials, query or fragment in the URL, and a redirect is never followed). Unset or blank: the provider's own API. A value that breaks a rule stops the judge's setup with a message naming the variable |
 | `SCENESCOUT_FROM_RUN` | the server, `ci` | An earlier run's `ci.json` or project directory, for every `ci` run and `scout_lane_brief` that does not name its own: the run starts from that run's record. Unset (default): a fresh run. `--from-run` and the brief's `fromRun` win over it |
 | `SCENESCOUT_FROM_RUN_MODE` | the server, `ci` | `continue` (default) or `replay`: how a run that starts from an earlier one uses its record. `--from-run-mode` and the brief's `fromRunMode` win over it |
 | `SCENESCOUT_FROM_RUN_TURNS_PER_PAGE` | the server, `ci` | A whole number from 1 to 200 (default 7): turns a continued `ci` run budgets per page, which caps how many pages it takes on. `--from-run-turns-per-page` wins over it |
@@ -326,15 +327,15 @@ The presets:
 | `SCENESCOUT_LOGIN_PASSWORD_SELECTOR` | `login --script` | As `--password-selector` |
 | `SCENESCOUT_LOGIN_OTP_SELECTOR` | `login --script` | As `--otp-selector` |
 | `SCENESCOUT_LOGIN_SUBMIT_SELECTOR` | `login --script` | As `--submit-selector` |
-| `GH_TOKEN` | `export --to github` | The GitHub token, read before `GITHUB_TOKEN`. It must be able to create issues in the repository, and its account to set labels there |
-| `GITHUB_TOKEN` | `export --to github` | The GitHub token, when `GH_TOKEN` is not set |
-| `GITHUB_API_URL` | `export --to github` | The GitHub API's address, for GitHub Enterprise Server (such as `https://github.example.com/api/v3`). Default `https://api.github.com`; GitHub Actions sets it. The same rules as `--jira-url` |
-| `JIRA_EMAIL` | `export --to jira` | The email address of the Atlassian account the API token belongs to |
-| `JIRA_API_TOKEN` | `export --to jira` | The Atlassian API token. The only way to give one |
-| `JIRA_BASE_URL` | `export --to jira` | As `--jira-url` |
+| `GH_TOKEN` | `export --to github`, the server's ticket tools | The GitHub token, read before `GITHUB_TOKEN`. It must be able to create issues in the repository, and its account to set labels there |
+| `GITHUB_TOKEN` | `export --to github`, the server's ticket tools | The GitHub token, when `GH_TOKEN` is not set |
+| `GITHUB_API_URL` | `export --to github`, the server's ticket tools | The GitHub API's address, for GitHub Enterprise Server (such as `https://github.example.com/api/v3`). Default `https://api.github.com`; GitHub Actions sets it. The same rules as `--jira-url` |
+| `JIRA_EMAIL` | `export --to jira`, the server's ticket tools | The email address of the Atlassian account the API token belongs to |
+| `JIRA_API_TOKEN` | `export --to jira`, the server's ticket tools | The Atlassian API token. The only way to give one |
+| `JIRA_BASE_URL` | `export --to jira`, the server's ticket tools | As `--jira-url` |
 | `JIRA_PROJECT_KEY` | `export --to jira` | As `--jira-project` |
-| `JIRA_ISSUE_TYPE` | `export --to jira` | As `--jira-issue-type` |
-| `JIRA_LINK_TYPE` | `export --to jira` | As `--jira-link-type` |
+| `JIRA_ISSUE_TYPE` | `export --to jira`, the server's ticket tools | As `--jira-issue-type` |
+| `JIRA_LINK_TYPE` | `export --to jira`, the server's ticket tools | As `--jira-link-type` |
 | `CLAUDE_CONFIG_DIR` | `install`, `doctor` | Where Claude Code keeps its configuration; the skill goes into its `skills/` folder. Default `~/.claude` |
 | `APPDATA` | `doctor` | On Windows, where Claude Desktop keeps its installed extensions (`Claude\Claude Extensions` inside it). Set by Windows |
 | `LOCALAPPDATA` | `doctor` | On Windows, where the Microsoft Store build of Claude Desktop keeps its data (`Packages\Claude_…`). Set by Windows |
@@ -389,6 +390,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `install-deps` | `true` | On Linux, install the browser's system libraries with `sudo` |
 | `upload-artifact` | `true` | Keep the three files as an artifact, with the pictures of any visual baseline not met, and `replay.html` with its frames and videos on a recorded check |
 | `artifact-name` | empty | Empty means `scenescout-check-<job id>`; give each matrix cell its own |
+| `artifact-retention-days` | empty | Days to keep the artifact, 1 to 90; empty keeps the repository's setting |
 | `upload-sarif` | `false` | Upload `check.sarif` to code scanning; needs `security-events: write` |
 
 ### Action: ci
@@ -431,14 +433,15 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `cli` | empty | A built `dist/cli.js` to run instead, for testing the action itself |
 | `node-version` | `24` | Installed only when the runner has no Node 20 or newer |
 | `install-deps` | `true` | On Linux, install the browser's system libraries with `sudo` |
-| `upload-artifact` | `true` | Keep the output folder as an artifact |
+| `upload-artifact` | `true` | Keep `report.md`, `report.html`, `summary.md`, `ci.json`, `ci.sarif` and the pictures in `shots/` as an artifact; nothing else in the output folder is uploaded |
 | `artifact-name` | empty | Empty means `scenescout-ci-<job id>` |
+| `artifact-retention-days` | empty | Days to keep the artifact, 1 to 90; empty keeps the repository's setting |
 | `cache` | `true` | Keep the browser in the actions cache; `false` for a job that checks out a ref chosen by an input |
 | `upload-sarif` | `false` | Upload `ci.sarif` to code scanning under the category `scenescout-ci` |
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
@@ -534,16 +537,30 @@ Clients that list the server's prompts offer these as commands, beside `scout_pl
 | `live` | none | Return the loopback live-view URL for the current session. Where the host can open a URL, it may open that address |
 | `login` | `role` (required), `url` (optional) | Call `scout_login` for that role and wait the way that tool waits. The person signs in in the window it opens. `url` is the app's address when you have it |
 | `check-my-site` | `url` (optional) | Shown as *Check my site*. Call `scout_intake` (with the address when given), follow the guided plan it returns, show progress with `scout_status`, and end with `scout_cards` and the follow-up prompts. Never choose a care level for the person. An address with a user name, password or token in it, or with a space, line break or hidden character, is refused without being repeated |
-| `recheck` | none | Shown as *Re-check after a fix*. Attach in `observe` only, list the open findings with `scout_verify`, re-test each and record its verdict, then show the cards that changed |
+| `recheck` | none | Shown as *Re-check after a fix*. Call `scout_recheck_plan` and follow the plan it returns: it attaches in the care level the findings were found in, never a looser one, with its own `planId` (confirmed again by the person where it writes), lists them with `scout_verify`, re-tests each and records its verdict, then shows the cards that changed |
 | `team-report` | none | Shown as *Make a team report*. Call `scout_team_report` and say where `team-report.html` and its evidence folder are; nothing is sent anywhere |
-| `file-tickets` | `to` (optional) | Shown as *File problems as tickets*. `to` is `github` or `jira`. Files nothing from the chat: show the cards, then give the `scenescout export` command a developer runs (a dry run unless `--yes`), and never ask for a token |
+| `file-tickets` | `to` (optional) | Shown as *File problems as tickets*. `to` is `github` or `jira`. Show the cards and ask which to file and where, preview them with `scout_ticket_preview`, then call `scout_ticket_file`, which files only once the person says yes in the server's own form. Where the form cannot be shown, give the `scenescout export` command instead. Never ask for a token |
 | `is-it-safe` | none | Shown as *Is it safe to run on my live site?*. Reply with the guided safety explainer word for word, calling no tool |
+
+## Desktop extension settings
+
+Claude Desktop asks for these in the extension's settings, and keeps the two marked secret itself. They are only needed to file problems as tickets from the chat (`scout_ticket_preview` and `scout_ticket_file`), they are all optional, and each reaches the server as the environment variable `scenescout export` reads. A setting left empty is no setting. None of them is ever asked for in the chat, shown in a tool's result or written to the project.
+
+| Setting | Secret | Reaches the server as | What it is |
+|---|---|---|---|
+| GitHub token | yes | `GH_TOKEN` | A token that can create issues in the repository the person files into |
+| Jira site address | no | `JIRA_BASE_URL` | Such as `https://your-site.atlassian.net` |
+| Jira account email | no | `JIRA_EMAIL` | The email of the Atlassian account the API token belongs to |
+| Jira API token | yes | `JIRA_API_TOKEN` | An Atlassian API token |
+
+With the plugin in Claude Code, set the same variables in the environment Claude Code starts in.
 
 ## Claude Code mod settings
 
-The optional `scenescout-mod` plugin ([The Claude Code mod](Ways-to-use-it#the-claude-code-mod)) asks for these when it is installed, and `/plugin configure scenescout-mod@scenescout-marketplace` or its `/config` rows change them. Both are empty by default, and neither is a credential. `guide-test` holds this table to the mod's manifest.
+The optional `scenescout-mod` plugin ([The Claude Code mod](Ways-to-use-it#the-claude-code-mod)) asks for these when it is installed, and `/plugin configure scenescout-mod@scenescout-marketplace` or its `/config` rows change them. `lane_model` and `mcp_server` are empty by default, `game` is `off`, and none is a credential. `guide-test` holds this table to the mod's manifest.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `lane_model` | empty: subagents are left alone | The model a SceneScout lane agent starts on, as an alias (`sonnet`, `haiku`, `opus`) or a full model id. A subagent counts as a lane when its prompt names `scout_attach` or `scout_lane_report`; a fork keeps its parent's model |
 | `mcp_server` | empty: tries `scenescout`, then `plugin:scenescout:scenescout` | The SceneScout server's name as `/mcp` lists it, tried first when the pane polls |
+| `game` | `off` | `on` draws a bestiary of the open problems in the guided panel, defeated by a re-check that finds one gone, with its count under the end-of-check card. It changes no word on a card, the report or a ticket, and is never in the saved card or anything else shared |

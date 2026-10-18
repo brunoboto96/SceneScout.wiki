@@ -12,7 +12,7 @@ Three sections of the report are there to calibrate your trust in the rest:
 
 - **The gap ledger** lists what was not done: routes never visited, visited but never exercised, never design-audited, forms never submitted, a single role where permissions were not compared. Its three route lines count over one set, the known routes, and say so (`3 of 54 known route(s) …`). A tab or section of a page (`?tab=`, `?section=`) counts as part of that page, and "never exercised" and "never design-audited" judge the routes this run reached, not every route an earlier run reached. A short findings list with a long ledger is a run that stopped early, not an app that is fine.
 - **The level's contract** is enforced by `scout_report`. A `minimal` report discloses its gaps; an `extensive` one cannot be written while any gap remains. A report forced past its contract says so and still prints its gaps.
-- **How well the lanes judged**, on a parallel run. Each lane states a confidence for every verdict it hands back. The report joins those verdicts to what the project filed and prints, per confidence bucket, how often the lane was right, with an expected calibration error. It measures agreement with the project's own bar over its history, not truth about the app, and it says what it could not join. Verdicts re-tested later with `scout_verify` are reported beside it, as the half that is about the app ([ADR 10](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/adr/0010-a-confidence-is-checked-not-trusted.md)).
+- **How well the lanes judged**, on a parallel run. Each lane states a confidence for every verdict it hands back. The report joins those verdicts to what the project filed and prints, per confidence bucket, how often the lane was right, with an expected calibration error. It measures agreement with the project's own bar over its history, not truth about the app, and it says what it could not join. Verdicts re-tested later with `scout_verify` are reported beside it, as the half that is about the app ([ADR 10](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/adr/0010-a-confidence-is-checked-not-trusted.md)).
 
 For a gate you can trust run to run, use `scenescout check`, which has no model in it: the same app gets the same verdict.
 
@@ -22,7 +22,7 @@ The repository measures SceneScout against apps whose defects are known. This ma
 
 ### The demo app and its answer key
 
-The [demo app](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/demo-app/README.md) has fourteen planted defects. Its [answer key](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/demo-app/answer-key.json) lists them as data: each entry has regular expressions tried against a finding's evidence and title, the severity the key's author judged, examples it must match and counter-examples it must not. Besides planted defects the key holds real defects runs found that nobody planted (`alsoReal`), known non-defects that runs have reported (with the reason they are not defects), and *contextual* entries: observations that are defects only under a convention, such as a 4px spacing scale.
+The [demo app](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/demo-app/README.md) has fourteen planted defects. Its [answer key](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/demo-app/answer-key.json) lists them as data: each entry has regular expressions tried against a finding's evidence and title, the severity the key's author judged, examples it must match and counter-examples it must not. Besides planted defects the key holds real defects runs found that nobody planted (`alsoReal`), known non-defects that runs have reported (with the reason they are not defects), and *contextual* entries: observations that are defects only under a convention, such as a 4px spacing scale.
 
 ### Running it
 
@@ -69,7 +69,7 @@ What a scorecard does not tell you:
 
 ### The held-out app
 
-The [held-out app](https://github.com/brunoboto96/SceneScout/tree/v3.27.0/holdout-app/) is a second small app, a library loans desk, with thirteen planted defects of the same kinds as the demo's but none of its particular bugs, and its own answer key. It answers one question the demo cannot: does what was learned on the demo generalise? A change that lifts the demo's recall and leaves the held-out app's flat taught the engine the demo.
+The [held-out app](https://github.com/brunoboto96/SceneScout/tree/v3.28.0/holdout-app/) is a second small app, a library loans desk, with thirteen planted defects of the same kinds as the demo's but none of its particular bugs, and its own answer key. It answers one question the demo cannot: does what was learned on the demo generalise? A change that lifts the demo's recall and leaves the held-out app's flat taught the engine the demo.
 
 ```bash
 npm run holdout:serve                                 # http://127.0.0.1:4180
@@ -82,8 +82,8 @@ The rules that keep it held out: nothing is tuned against it; nobody writing lan
 
 `npm run bench` accepts `--key <file>` for a key no benchmark app ships. A team can keep a staging build with known defects and a key for it in the same schema, then score runs of their own configuration against it. The same cautions apply: one app, few runs, and a key that knows only what it was told.
 
-[The benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/benchmark.md#results) record every measured run of SceneScout, including the changes that did not help, and [its method](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/benchmark.md) goes further into how the key decides what a piece of text is.
+[The benchmark results](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/benchmark.md#results) record every measured run of SceneScout, including the changes that did not help, and [its method](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/benchmark.md) goes further into how the key decides what a piece of text is.
 
 ## Measuring unattended runs
 
-`scenescout ci` writes `ci.json` with `stop` (what ended the run: `done`, `turns`, `tokens`, `time`, `provider-error` or `could-not-start`), `contractMet`, `usage` (turns, tokens, cached tokens, seconds and an estimated cost), `counts` and `findings`. Comparing those across runs of the same app, with the same caps, is the cheapest way to tell whether a model or effort change bought more findings or only more tokens. [Unattended runs](https://github.com/brunoboto96/SceneScout/blob/v3.27.0/docs/benchmark.md#unattended-runs-scenescout-ci) in the benchmark log records how the repository's own runs compared.
+`scenescout ci` writes `ci.json` with `stop` (what ended the run: `done`, `turns`, `tokens`, `time`, `provider-error` or `could-not-start`), `contractMet`, `usage` (turns, tokens, cached tokens, seconds and an estimated cost), `counts` and `findings`. Comparing those across runs of the same app, with the same caps, is the cheapest way to tell whether a model or effort change bought more findings or only more tokens. [Unattended runs](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/benchmark.md#unattended-runs-scenescout-ci) in the benchmark log records how the repository's own runs compared.
