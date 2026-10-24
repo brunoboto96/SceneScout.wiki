@@ -2,7 +2,7 @@
 
 **SceneScout turns the coding agent you already use into an exploratory tester for any web app.** It drives a real browser, measures every page, and writes a report of what is broken and what could be better, with evidence for each finding and, where there is one, a picture of the page.
 
-[![The demo app's dashboard with two defects outlined in red: 1, a yellow badge covering the All orders button; 2, the weekly chart image failing to load](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.29.0/examples/screenshots/dashboard-annotated.png)](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/examples/report.md)
+[![The demo app's dashboard with two defects outlined in red: 1, a yellow badge covering the All orders button; 2, the weekly chart image failing to load](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.30.0/examples/screenshots/dashboard-annotated.png)](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/examples/report.md)
 
 <sub>A run against the demo app, which has bugs planted on purpose. Two of its twelve findings are outlined; select the picture to read the whole report.</sub>
 
@@ -49,6 +49,7 @@ Before you point it at anything with real data, read the [safety model](Safety-m
 | [Signing in](Signing-in) | Saved logins per role, expiry, the refresh broker, and scripted sign-in for CI |
 | [Safety model](Safety-model) | The four write modes, what is refused and why, and keys and forks in CI |
 | [What leaves the machine](What-leaves-the-machine) | Every path by which data leaves the machine, what it carries and to whom, how to turn each off, and the `egress` setting |
+| [Network requirements](Network-requirements) | Every host each command needs, `scenescout preflight` to check a runner reaches them, caches and mirrors, and a self-hosted runner inside your network |
 | [Recipes](Recipes) | Setups for seven kinds of project, from a server-rendered app to a monorepo with preview deployments |
 | [Configuration reference](Configuration-reference) | Every CLI option, environment variable, GitHub Action input, repository variable and MCP prompt, with defaults |
 | [Measuring it](Measuring-it) | The benchmark, answer keys, the held-out app and how to read a scorecard |
@@ -58,7 +59,7 @@ Before you point it at anything with real data, read the [safety model](Safety-m
 
 The guide explains how to use SceneScout. These stay in the repository:
 
-- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings and lanes.
-- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/ci.md): saved journeys, recording, test reports from templates, and every workflow.
-- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/adr/README.md): why the rules are what they are.
-- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/skills/scenescout/SKILL.md): the text the agent follows.
+- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings and lanes.
+- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/docs/ci.md): saved journeys, recording, test reports from templates, and every workflow.
+- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/docs/adr/README.md): why the rules are what they are.
+- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/skills/scenescout/SKILL.md): the text the agent follows.

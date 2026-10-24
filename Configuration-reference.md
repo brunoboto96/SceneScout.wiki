@@ -31,6 +31,7 @@ An option takes its value after a space or an equals sign: `--fail-on high` or `
 | `scenescout ci <url>` | An unattended exploratory run driven by a model's API; exit 0 ran, 2 could not run |
 | `scenescout login <url> --role <name>` | Saves a sign-in as a role's profile; exit 0 saved, 1 not |
 | `scenescout export --to <tracker>` | Files the project's open findings, or a `check.json` or `ci.json` (`--from`), as GitHub or Jira issues, each once; a dry run unless `--yes`; exit 0 done, 2 could not export |
+| `scenescout preflight <url>` | Whether this machine can reach what a run needs, with no browser: the app (DNS, connection, timeout, TLS, HTTP status, bot challenge), a saved sign-in's expiry and, when asked, the model's API; exit 0 ready, 2 could not run, 10 to 17 one per cause |
 | `scenescout policy explain <METHOD> <URL>` | Whether the write policy would let one request out in each mode, and the rule that decided; sends nothing; exit 0 explained, 2 could not |
 | `scenescout status [path]` | What every session of a running engine is doing, as text |
 | `scenescout watch [path]` | Opens the live view in a browser |
@@ -96,7 +97,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 | `--record` | `SCENESCOUT_RECORD`, else off | Keep a frame after each route visit and each saved-flow step, and write `replay.html` (role → journey → step) beside the report, with the frames in `replay-frames/`. Given alone it means `on`; `--record off` wins over the variable |
 | `--video` | off | Record a WebM of each saved flow, and only of the flows, into `replay-videos/`, played on `replay.html` beside the journey's steps. Given alone it means `on` |
-| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/ci.md#a-test-report-from-a-template)) |
+| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/docs/ci.md#a-test-report-from-a-template)) |
 
 ### `scenescout ci`
 
@@ -180,7 +181,7 @@ Every issue carries the `scenescout` label, which a later export lists issues by
 
 ### `scenescout policy`
 
-`scenescout policy explain <METHOD> <URL>` prints, for each mode, whether the [write policy](Safety-model) would let that request out and the rule that decided, with the function that holds it: `allowed`, `refused`, or `depends`, which means it goes out only when it addresses a record a `safe-write` session in the same server created (a change in `safe-write`, or a destructive-looking `POST` in `read-only` or `safe-write`). It sends nothing. The verdicts come from the functions the running engine judges requests with, and it reads `SCENESCOUT_STRICT_WRITES`, `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS`, `SCENESCOUT_READ_POSTS` and `SCENESCOUT_AUTH_POSTS` from its own environment, as the server does, so run it with the values the server has, and applies the `readPosts` of a [config file](#the-config-file) in the directory it runs in (or the one `SCENESCOUT_CONFIG` names) as the other commands do. It prints the address without a user name, password or token. It assumes the app's own page sent the request; a write sent from another site's embedded frame is judged by the [embed rules](Safety-model#embedded-third-party-frames) instead. A `GET` is judged as a page load. Exit 0 explained, 2 could not (a bad argument, a body file it could not read, a setting or config file the server would refuse too).
+`scenescout policy explain <METHOD> <URL>` prints, for each mode, whether the [write policy](Safety-model) would let that request out and the rule that decided, with the function that holds it: `allowed`, `refused`, or `depends`, which means it goes out only when it addresses a record a `safe-write` session in the same server created (a change in `safe-write`, or a destructive-looking `POST` in `read-only` or `safe-write`). It sends nothing. The verdicts come from the functions the running engine judges requests with, and it reads `SCENESCOUT_STRICT_WRITES`, `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS`, `SCENESCOUT_READ_POSTS` and `SCENESCOUT_AUTH_POSTS` from its own environment, as the server does, so run it with the values the server has, and applies the `readPosts`, `writeClassifier`, `refuseDestructiveGets` and `authPosts` of a [config file](#the-config-file) in the directory it runs in (or the one `SCENESCOUT_CONFIG` names) as the other commands do. It prints the address without a user name, password or token. It assumes the app's own page sent the request; a write sent from another site's embedded frame is judged by the [embed rules](Safety-model#embedded-third-party-frames) instead. A `GET` is judged as a page load. Exit 0 explained, 2 could not (a bad argument, a body file it could not read, a setting or config file the server would refuse too).
 
 ```bash
 npx -y scenescout policy explain POST https://app.example.com/api/things/3/delete
@@ -193,6 +194,25 @@ npx -y scenescout policy explain POST https://app.example.com/api/things/3 --hea
 | `--body` | no body | A file holding the request body, read as text, at most 1 MB |
 | `--header` | none | A request header, `"Name: value"`, such as a method override. Repeat it for more |
 | `--app` | the request's origin | The address the server is attached to. A read `POST` or sign-in entry written as a path (`POST /api/search`) means this origin |
+
+### `scenescout preflight`
+
+`scenescout preflight <url>` makes one `GET` of the URL, following redirects, and needs no browser, so it can run before anything is downloaded. It judges a saved sign-in by its own dates when one is named, and, with `--model-api`, asks the model's API for its list of models with the key. Every check runs, and the exit code is the first failure's: 0 ready, 2 could not run, 10 DNS, 11 connection refused or dropped, 12 timeout, 13 TLS, 14 HTTP 4xx or 5xx, 15 bot challenge, 16 sign-in missing or expired, 17 model API. [Network requirements](Network-requirements#check-it-first-scenescout-preflight) says what each looks like and what the preflight does not check.
+
+```bash
+npx -y scenescout preflight https://staging.example.com --role admin
+npx -y scenescout preflight https://staging.example.com --model-api --base-url https://gateway.example.com/v1
+```
+
+| Option | Default | |
+|---|---|---|
+| `--role` | none | Also check that this role's saved sign-in (from `scenescout login`) exists and has not expired. It reads the profile's dates and sends nothing from it |
+| `--storage-state` | none | The same, for a storage-state file you name; not with `--role` |
+| `--project` | the current directory | Where `.scenescout/auth/` and the project's config file are |
+| `--model-api` | off | Also ask the model's API for its models, with the key from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. The request carries the key and nothing of the app, and spends no tokens. Refused when the config's `egress` is `none` |
+| `--provider` | the one whose key is set | `anthropic` or `openai`, needed only when both keys are set; with `--model-api` |
+| `--base-url` | the provider's API | Another endpoint that implements the same API, as for `ci`; with `--model-api` |
+| `--timeout-ms` | `10000` | The most each request may take, 1000 to 120000 |
 
 ### `scenescout watch`
 
@@ -271,14 +291,17 @@ A JSON file a team commits to set what SceneScout may do, which no agent can loo
 |---|---|---|---|
 | `preset` | `strict` | none | Starts from a preset (below). A key set beside it replaces the preset's value for that key |
 | `maxMode` | `observe`, `read-only`, `safe-write`, `destructive` | no limit | The loosest write mode any attach, `check`, `ci` or first look may run in. An attach or `--mode` above it is refused; an attach that names no mode, and a command with no `--mode`, start in it when the default `read-only` is above it. The guided intake form and the chat's guided prompts offer no care level above it, and `scout_guided_plan` refuses one |
-| `requireGuidedPlan` | `true`, `false` | `false` | Holds the guided gate from the server's start: an attach above `observe` needs an accepted guided plan's `planId`, and `readPosts` or `trustedEmbeds` from an attach are refused, as when a plan has been built ([Safety model](Safety-model#care-levels-in-a-guided-check)). `ci` drives its own server, which reads the same file, so a `ci` run above `observe` is refused at its attach |
+| `requireGuidedPlan` | `true`, `false` | `false` | Holds the guided gate from the server's start: an attach above `observe` needs an accepted guided plan's `planId`, and `readPosts` or `trustedEmbeds` from an attach are refused, as when a plan has been built ([Safety model](Safety-model#care-levels-in-a-guided-check)). `ci` has no person to accept a plan, so it runs in `observe`: `--mode` above it stops `ci` before it starts, and with no `--mode` it starts in `observe` and says so. `check` and a first look, which a person runs, are not held by it |
 | `readPosts` | a list of `"POST /path"` or `"POST https://host/path"` entries, at most 20 | no limit | The only POST endpoints an attach may name as reads, and the ones it gets when it names none. `[]` allows none. `SCENESCOUT_READ_POSTS` may narrow it; entries it names outside the list are left out. `check`, `ci` and a first look get the same list |
 | `trustedEmbeds` | a list of `https://host` origins, at most 10 | no limit | The only embedded-frame origins an attach may trust, and the ones it gets when it names none. `[]` allows none |
 | `dedup` | `rule`, `judge` | no limit | The most the dedup setting may be. `rule` keeps the model judge off: `dedup: "judge"` and `--dedup judge` are refused, and `SCENESCOUT_DEDUP=judge` and `ci`'s default are turned down to `rule` |
-| `evidence` | `inline`, `file`, `off` | no limit | The most a finding's picture may do. `file` keeps pictures out of the conversation; `off` takes none. An attach's `evidence` above it is refused, and a default above it is lowered |
+| `evidence` | `inline`, `file`, `off` | no limit | The most a finding's picture may do. `file` keeps pictures out of the conversation; `off` takes none. An attach's `evidence` above it is refused, and a default above it is lowered. `file` and `off` also refuse `scout_screenshot` and `scout_cards`' inline pictures, which would return a picture into the conversation; `scout_capture`, which saves to a file, still runs |
 | `uploads` | `fixtures`, `project` | `project` | What `scout_upload` may send. `fixtures` sends only the files it generates: a `filePath`, and a run plan's upload step naming a file, are refused before anything runs, whatever `SCENESCOUT_UPLOAD_ALLOW` lists. `project` leaves it to the [upload fence](Safety-model#what-is-written-to-disk), as without a file |
 | `egress` | `none`, `model-only`, `all` | `all` | What SceneScout itself may send off the machine ([What leaves the machine](What-leaves-the-machine#the-egress-setting)). `model-only` refuses `export`, the ticket tools and `/scenescout qa`; `none` refuses `ci` as well, turns the dedup judge off and keeps a finding's picture to a file, as `dedup: "rule"` and `evidence: "file"` would, and refuses `scout_screenshot` and `scout_cards`' inline pictures. No preset sets it. It cannot stop the coding agent from sending what it reads to its own model |
 | `projectsRoot` | an absolute folder | no limit | The folder every project folder must sit inside, by its real path, so a link inside it that leads out is outside it: an attach's `projectPath` (or the folder it would choose when none is given), `scout_login`'s and `scout_scan`'s, `--project` for `check` and `ci`, and the folder a first look runs in. One outside it is refused, naming the folder. Read from the operator's file only: a project's own file that sets it is refused, since the project folder is what it limits |
+| `writeClassifier` | `standard`, `strict` | `standard` | Which classifier judges whether a write is destructive. `strict` turns the strict classifier on for every attach, `check` and first look whatever `SCENESCOUT_STRICT_WRITES` says; `standard` lets the environment turn it on ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
+| `refuseDestructiveGets` | `true`, `false` | `false` | `true` refuses, in `observe` and `read-only`, a page load whose address is a destructive command, whatever `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS` says; `false` lets the environment turn it on |
+| `authPosts` | a list of `"POST /path"` or `"POST https://host/path"` entries, at most 20 | no list | The only POSTs that count as signing in, in every mode, in place of the path rule. `[]` lets none count. `SCENESCOUT_AUTH_POSTS` may narrow it; entries it names outside the list are left out, and said so. While a guided plan is open, or when only a project's own file sets the list, a listed POST must also look like a sign-in by its path ([Safety model](Safety-model#what-counts-as-signing-in-in-observe)) |
 
 The presets:
 
@@ -291,8 +314,11 @@ The presets:
 | `dedup` | `"rule"` |
 | `evidence` | `"file"` |
 | `uploads` | `"fixtures"` |
+| `refuseDestructiveGets` | `true` |
 
-`strict` is the one-line answer for a team that wants every agent to look only, with nothing named by an argument, no file from disk uploaded and nothing sent to a model but the agent's own conversation. A team that needs form submissions sets `"maxMode": "read-only"` beside it.
+`strict` is the one-line answer for a team that wants every agent to look only, with nothing named by an argument, no file from disk uploaded, no link that reads as a delete followed, and nothing sent to a model but the agent's own conversation. A team that needs form submissions sets `"maxMode": "read-only"` beside it. No preset sets `writeClassifier`, `authPosts`, `egress` or `projectsRoot`: the strict classifier refuses writes the standard one lets out, and the others name one app's endpoints, one machine's folders or a team's own trackers.
+
+**Where each lock shows.** The attach result's `🔒 CONFIG:` line, and the `Config:` line `check`, `ci` and a first look print, name the file and each lock it applied: a mode or default it lowered, entries it left out of an environment list, and `writeClassifier`, `refuseDestructiveGets` and `authPosts` when the file sets them. The session's own lines name where each write-judgement setting came from (the config or the environment variable). `scenescout policy explain` judges a request with the same settings, and its last line names them.
 
 ## Environment variables
 
@@ -319,9 +345,9 @@ The presets:
 | `CI` | the server | Set by CI services. When it is set (and not empty, `false` or `0`), finding pictures default to `file`, nothing opens in a browser by default, and an attach does not download a missing browser unless `SCENESCOUT_BROWSER_DOWNLOAD=on` |
 | `GITHUB_ACTIONS` | the server | Set by GitHub Actions. `true` counts as a CI job, as `CI` does |
 | `SCENESCOUT_READ_POSTS` | the server, `check`, `ci`, a first look | POST endpoints that only read, let out in `observe`: entries such as `POST /api/search`, separated by commas or new lines. Unset: none. A `scout_attach` `readPosts` wins over it. Not read while a guided plan is open in the server |
-| `SCENESCOUT_STRICT_WRITES` | the server, `check`, `ci`, a first look | `1` judges whether a write is destructive with the strict classifier: identifiers split into words (`/api/deleteUser`, `UserService.DeleteUser`, `productDelete`), the query's command keys (`?action=delete`), the whole body, and more verbs (cancel, refund, terminate, disable, trash, erase). Unset or `0`: the standard classifier. Any other value stops the attach with an error. It refuses far more than the standard classifier, lets out three of its false alarms, and is read while a guided plan is open ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
-| `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS` | the server, `check`, `ci`, a first look | `1` refuses, in `observe` and `read-only`, a page load whose address is a destructive command (`/items/3/delete`, `/orders/3/cancel`, `?action=delete`). Unset or `0`: such a link is followed like any other. Any other value stops the attach with an error ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
-| `SCENESCOUT_AUTH_POSTS` | the server, `check`, `ci`, a first look | The only POSTs that count as signing in, in every mode: entries such as `POST /api/login` or `POST https://idp.example.com/oauth/token`, separated by commas or new lines, written as `SCENESCOUT_READ_POSTS` entries are. Unset or empty: sign-in is recognised by its path. A listed endpoint is still refused when it looks destructive (to the strict classifier when `SCENESCOUT_STRICT_WRITES` is on) or carries a method override naming another method. Not read while a guided plan is open ([Safety model](Safety-model#what-counts-as-signing-in-in-observe)) |
+| `SCENESCOUT_STRICT_WRITES` | the server, `check`, `ci`, a first look, `policy explain` | `1` judges whether a write is destructive with the strict classifier: identifiers split into words in command values and GraphQL mutations as well as the path (`?op=deleteUser`, `productDelete`), the query's command keys (`?action=delete`), the whole body, and more verbs (cancel, refund, terminate, disable, trash, erase). Unset or `0`: the standard classifier. Any other value stops the attach with an error. It refuses far more than the standard classifier, lets out three of its false alarms, and is read while a guided plan is open ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
+| `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS` | the server, `check`, `ci`, a first look, `policy explain` | `1` refuses, in `observe` and `read-only`, a page load whose address is a destructive command (`/items/3/delete`, `/orders/3/cancel`, `?action=delete`). Unset or `0`: such a link is followed like any other, unless the config's `refuseDestructiveGets` is `true`. Any other value stops the attach with an error ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
+| `SCENESCOUT_AUTH_POSTS` | the server, `check`, `ci`, a first look, `policy explain` | The only POSTs that count as signing in, in every mode: entries such as `POST /api/login` or `POST https://idp.example.com/oauth/token`, separated by commas or new lines, written as `SCENESCOUT_READ_POSTS` entries are. Unset or empty: sign-in is recognised by its path. A listed endpoint is still refused when it looks destructive (to the strict classifier when `SCENESCOUT_STRICT_WRITES` is on) or carries a method override naming another method. When the config sets `authPosts`, only entries that list also names are kept. While a guided plan is open, a listed POST must also look like a sign-in by its path ([Safety model](Safety-model#what-counts-as-signing-in-in-observe)) |
 | `SCENESCOUT_PROJECTS_DIR` | the server | The absolute folder that holds one folder per tested site, for an attach with no `projectPath` and a client with no workspace folder. Default: `SceneScout` in the documents folder (`~/Documents` on macOS, `%USERPROFILE%\Documents` on Windows, `XDG_DOCUMENTS_DIR` else `~/Documents` on Linux). `off` makes `projectPath` required. A `scout_attach` `projectPath` wins over it |
 | `USERPROFILE` | the server | Windows: the folder whose `Documents` holds the default `SceneScout` folder |
 | `XDG_DOCUMENTS_DIR` | the server | Linux: the documents folder that holds the default `SceneScout` folder, read before `~/.config/user-dirs.dirs` |
@@ -410,6 +436,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 | `upload-artifact` | `true` | Keep the three files as an artifact, with the pictures of any visual baseline not met, and `replay.html` with its frames and videos on a recorded check |
 | `artifact-name` | empty | Empty means `scenescout-check-<job id>`; give each matrix cell its own |
 | `artifact-retention-days` | empty | Days to keep the artifact, 1 to 90; empty keeps the repository's setting |
+| `preflight` | `false` | Run `scenescout preflight` on `url`, with `storage-state` when set, before the browser is installed, and stop the job with its cause ([network requirements](Network-requirements#check-it-first-scenescout-preflight)) |
 | `upload-sarif` | `false` | Upload `check.sarif` to code scanning; needs `security-events: write` |
 
 ### Action: ci
@@ -460,7 +487,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.30.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|

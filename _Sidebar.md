@@ -12,6 +12,7 @@
 - [Recipes](Recipes)
 - [Safety model](Safety-model)
 - [What leaves the machine](What-leaves-the-machine)
+- [Network requirements](Network-requirements)
 
 #### Reference
 
