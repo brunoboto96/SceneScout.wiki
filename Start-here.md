@@ -192,7 +192,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -234,7 +234,7 @@ The level is a contract that `scout_report` enforces for what the engine can see
 
 ## Reading the report
 
-`.scenescout/report.md` and `report.html` are laid out for whoever reads them first, in this order ([why](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/adr/0031-the-report-opens-with-a-summary-and-folds-the-technical-details.md)):
+`.scenescout/report.md` and `report.html` are laid out for whoever reads them first, in this order ([why](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/adr/0031-the-report-opens-with-a-summary-and-folds-the-technical-details.md)):
 
 1. **Summary**, in plain words, for anyone who does not read request signatures. It opens with one paragraph: which site was checked, when, for how long and with which care level, and what was found. Then the problems as a table, worst first: the impact (blocks users, annoying or cosmetic), the problem, where it was, what you would see and what was expected. Then each problem folded under its number and title: the steps that led to it, what was expected and what happened. Its id, category, severity, the evidence signature and route are folded once more inside it, under **Details for developers**.
 2. **Evidence**, only when a problem has a picture or the run was recorded: each problem's picture beside its number and title, with the frames recorded before it was filed.
@@ -279,7 +279,7 @@ It is the **Technical details** part, folded under the Summary and the Evidence 
 | **Role capability matrix** | Which role could reach what, on a run with more than one role |
 | **Pace and lane calibration** | On a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed |
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/examples/report.md) is a complete report from the demo app.
 
 ### A picture of each finding
 
@@ -295,7 +295,7 @@ Every attach starts a small local page that shows each session: the tool it is r
 
 A session's close-up has a timeline of its steps. Clicking a step shows the page as it was after it, on every run: the live view holds a frame of each of the last 100 steps per session in memory (at most 12 MB a session), never on disk, and drops them when the session closes. Large pictures (a very wide viewport, say) fill that bound in fewer steps. A step whose frame is no longer held says so; a recorded run keeps every frame on disk instead ([Recording a run](#recording-a-run)). Taking these frames adds a few tens of milliseconds to each step.
 
-![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.28.0/examples/screenshots/live-view.png)
+![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.29.0/examples/screenshots/live-view.png)
 
 ```bash
 scenescout watch            # open the live view for the project in this folder
@@ -316,7 +316,7 @@ A client that lists the server's prompts has `live`. It takes no arguments and n
 
 ### When it opens by itself
 
-On a desktop, the engine also opens the live view in your default browser as a session attaches, and the report when `scout_report` writes it, whether or not the browser window is shown. In CI, over SSH, or on Linux with no display, nothing opens. To choose yourself, set `SCENESCOUT_OPEN` to `live`, `report`, `both` or `none` in the server's environment (`none` if you want no tabs), or ask the agent (`scout_attach {open: "none"}`). Set that way, the live view opens once per server, so a run of many sessions opens one tab; an attach that asks for it itself (`scout_attach {open: "live"}`) opens it every time, or says why it could not. Opening the page changes nothing about who can reach it.
+On a desktop, the engine also opens the live view in your default browser as a session attaches, and the report when `scout_report` writes it, whether or not the browser window is shown. In CI, over SSH, or on Linux with no display, nothing opens. To choose yourself, set `SCENESCOUT_OPEN` to `live`, `report`, `both` or `none` in the server's environment (`none` if you want no tabs), or ask the agent (`scout_attach {open: "none"}`). Set that way, the live view opens once per server, so a run of many sessions opens one tab; an attach that asks for it itself (`scout_attach {open: "live"}`) opens it every time, or says why it could not. The agent can ask for less than the server's setting, never more: with `SCENESCOUT_OPEN=none`, or in CI, over SSH or with no display while it is unset, its `open` is refused and the attach says so. Opening the page changes nothing about who can reach it.
 
 ### Recording a run
 

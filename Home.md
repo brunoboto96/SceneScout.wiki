@@ -2,7 +2,7 @@
 
 **SceneScout turns the coding agent you already use into an exploratory tester for any web app.** It drives a real browser, measures every page, and writes a report of what is broken and what could be better, with evidence for each finding and, where there is one, a picture of the page.
 
-[![The demo app's dashboard with two defects outlined in red: 1, a yellow badge covering the All orders button; 2, the weekly chart image failing to load](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.28.0/examples/screenshots/dashboard-annotated.png)](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/examples/report.md)
+[![The demo app's dashboard with two defects outlined in red: 1, a yellow badge covering the All orders button; 2, the weekly chart image failing to load](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.29.0/examples/screenshots/dashboard-annotated.png)](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/examples/report.md)
 
 <sub>A run against the demo app, which has bugs planted on purpose. Two of its twelve findings are outlined; select the picture to read the whole report.</sub>
 
@@ -37,7 +37,7 @@ The report lands in `.scenescout/report.md`.
 | **In QA or product** | Ask for a test in plain words, read each problem with a picture, and hand over evidence: replays, videos and a test report laid out by your template | [Reading the report](Start-here#reading-the-report), the [Claude Desktop extension](Start-here#as-a-claude-desktop-extension) (no terminal), then [what it checks](What-it-checks) |
 | **Looking after CI** | Gate pull requests with no model, run unattended exploration on a schedule, answer `/scenescout qa` comments, and file findings as issues | [Ways to use it](Ways-to-use-it#scenescout-check-a-gate-in-ci), the [safety model](Safety-model#keys-and-forks-in-ci), then the [configuration reference](Configuration-reference) |
 
-Before you point it at anything with real data, read the [safety model](Safety-model). If your app needs a sign-in, read [Signing in](Signing-in).
+Before you point it at anything with real data, read the [safety model](Safety-model) and [what leaves the machine](What-leaves-the-machine). If your app needs a sign-in, read [Signing in](Signing-in).
 
 ## Every page
 
@@ -48,6 +48,7 @@ Before you point it at anything with real data, read the [safety model](Safety-m
 | [What it checks](What-it-checks) | The checks that run after every action, and every `scout_*` tool |
 | [Signing in](Signing-in) | Saved logins per role, expiry, the refresh broker, and scripted sign-in for CI |
 | [Safety model](Safety-model) | The four write modes, what is refused and why, and keys and forks in CI |
+| [What leaves the machine](What-leaves-the-machine) | Every path by which data leaves the machine, what it carries and to whom, how to turn each off, and the `egress` setting |
 | [Recipes](Recipes) | Setups for seven kinds of project, from a server-rendered app to a monorepo with preview deployments |
 | [Configuration reference](Configuration-reference) | Every CLI option, environment variable, GitHub Action input, repository variable and MCP prompt, with defaults |
 | [Measuring it](Measuring-it) | The benchmark, answer keys, the held-out app and how to read a scorecard |
@@ -57,7 +58,7 @@ Before you point it at anything with real data, read the [safety model](Safety-m
 
 The guide explains how to use SceneScout. These stay in the repository:
 
-- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings and lanes.
-- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/ci.md): saved journeys, recording, test reports from templates, and every workflow.
-- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/adr/README.md): why the rules are what they are.
-- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/skills/scenescout/SKILL.md): the text the agent follows.
+- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings and lanes.
+- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/ci.md): saved journeys, recording, test reports from templates, and every workflow.
+- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/adr/README.md): why the rules are what they are.
+- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/skills/scenescout/SKILL.md): the text the agent follows.

@@ -31,6 +31,7 @@ An option takes its value after a space or an equals sign: `--fail-on high` or `
 | `scenescout ci <url>` | An unattended exploratory run driven by a model's API; exit 0 ran, 2 could not run |
 | `scenescout login <url> --role <name>` | Saves a sign-in as a role's profile; exit 0 saved, 1 not |
 | `scenescout export --to <tracker>` | Files the project's open findings, or a `check.json` or `ci.json` (`--from`), as GitHub or Jira issues, each once; a dry run unless `--yes`; exit 0 done, 2 could not export |
+| `scenescout policy explain <METHOD> <URL>` | Whether the write policy would let one request out in each mode, and the rule that decided; sends nothing; exit 0 explained, 2 could not |
 | `scenescout status [path]` | What every session of a running engine is doing, as text |
 | `scenescout watch [path]` | Opens the live view in a browser |
 
@@ -95,7 +96,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 | `--record` | `SCENESCOUT_RECORD`, else off | Keep a frame after each route visit and each saved-flow step, and write `replay.html` (role → journey → step) beside the report, with the frames in `replay-frames/`. Given alone it means `on`; `--record off` wins over the variable |
 | `--video` | off | Record a WebM of each saved flow, and only of the flows, into `replay-videos/`, played on `replay.html` beside the journey's steps. Given alone it means `on` |
-| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/docs/ci.md#a-test-report-from-a-template)) |
+| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/docs/ci.md#a-test-report-from-a-template)) |
 
 ### `scenescout ci`
 
@@ -177,6 +178,22 @@ Each `--script` option can also come from an environment variable, below; the op
 
 Every issue carries the `scenescout` label, which a later export lists issues by, and a marker with the finding's id. Credentials have no option: they are read from `GH_TOKEN` or `GITHUB_TOKEN`, or from `JIRA_EMAIL` and `JIRA_API_TOKEN`, only.
 
+### `scenescout policy`
+
+`scenescout policy explain <METHOD> <URL>` prints, for each mode, whether the [write policy](Safety-model) would let that request out and the rule that decided, with the function that holds it: `allowed`, `refused`, or `depends`, which means it goes out only when it addresses a record a `safe-write` session in the same server created (a change in `safe-write`, or a destructive-looking `POST` in `read-only` or `safe-write`). It sends nothing. The verdicts come from the functions the running engine judges requests with, and it reads `SCENESCOUT_STRICT_WRITES`, `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS`, `SCENESCOUT_READ_POSTS` and `SCENESCOUT_AUTH_POSTS` from its own environment, as the server does, so run it with the values the server has, and applies the `readPosts` of a [config file](#the-config-file) in the directory it runs in (or the one `SCENESCOUT_CONFIG` names) as the other commands do. It prints the address without a user name, password or token. It assumes the app's own page sent the request; a write sent from another site's embedded frame is judged by the [embed rules](Safety-model#embedded-third-party-frames) instead. A `GET` is judged as a page load. Exit 0 explained, 2 could not (a bad argument, a body file it could not read, a setting or config file the server would refuse too).
+
+```bash
+npx -y scenescout policy explain POST https://app.example.com/api/things/3/delete
+npx -y scenescout policy explain POST https://app.example.com/api/things/3 --header "X-HTTP-Method-Override: DELETE" --mode read-only
+```
+
+| Option | Default | |
+|---|---|---|
+| `--mode` | every mode | `observe`, `read-only`, `safe-write` or `destructive`: explain that mode only |
+| `--body` | no body | A file holding the request body, read as text, at most 1 MB |
+| `--header` | none | A request header, `"Name: value"`, such as a method override. Repeat it for more |
+| `--app` | the request's origin | The address the server is attached to. A read `POST` or sign-in entry written as a path (`POST /api/search`) means this origin |
+
 ### `scenescout watch`
 
 | Option | Default | |
@@ -223,6 +240,7 @@ What `scenescout check` measures, with each rule's severity. `--ignore` takes th
 | `tiny-target` | low | Small click target |
 | `clipped-text` | low | Text clipped |
 | `image-aspect` | low | Image distorted |
+| `touching-containers` | low | Containers touching |
 | `flow-step-failed` | high | Saved flow broke |
 | `visual-change` | high | Differs from its visual baseline (only with `--baseline`) |
 | `off-grid-spacing` | worth a look | Spacing off a 4px grid |
@@ -259,6 +277,7 @@ A JSON file a team commits to set what SceneScout may do, which no agent can loo
 | `dedup` | `rule`, `judge` | no limit | The most the dedup setting may be. `rule` keeps the model judge off: `dedup: "judge"` and `--dedup judge` are refused, and `SCENESCOUT_DEDUP=judge` and `ci`'s default are turned down to `rule` |
 | `evidence` | `inline`, `file`, `off` | no limit | The most a finding's picture may do. `file` keeps pictures out of the conversation; `off` takes none. An attach's `evidence` above it is refused, and a default above it is lowered |
 | `uploads` | `fixtures`, `project` | `project` | What `scout_upload` may send. `fixtures` sends only the files it generates: a `filePath`, and a run plan's upload step naming a file, are refused before anything runs, whatever `SCENESCOUT_UPLOAD_ALLOW` lists. `project` leaves it to the [upload fence](Safety-model#what-is-written-to-disk), as without a file |
+| `egress` | `none`, `model-only`, `all` | `all` | What SceneScout itself may send off the machine ([What leaves the machine](What-leaves-the-machine#the-egress-setting)). `model-only` refuses `export`, the ticket tools and `/scenescout qa`; `none` refuses `ci` as well, turns the dedup judge off and keeps a finding's picture to a file, as `dedup: "rule"` and `evidence: "file"` would, and refuses `scout_screenshot` and `scout_cards`' inline pictures. No preset sets it. It cannot stop the coding agent from sending what it reads to its own model |
 | `projectsRoot` | an absolute folder | no limit | The folder every project folder must sit inside, by its real path, so a link inside it that leads out is outside it: an attach's `projectPath` (or the folder it would choose when none is given), `scout_login`'s and `scout_scan`'s, `--project` for `check` and `ci`, and the folder a first look runs in. One outside it is refused, naming the folder. Read from the operator's file only: a project's own file that sets it is refused, since the project folder is what it limits |
 
 The presets:
@@ -286,7 +305,7 @@ The presets:
 | `SCENESCOUT_NAV_TIMEOUT_MS` | the server, `check`, `ci`, `login`, a first look | How long a page may take to load, 1000 to 300000 (default 20000; 15000 per crawled route). An option wins over it |
 | `SCENESCOUT_WATCHDOG_MS` | the server | A cap on how long any tool call may run before the server answers that it timed out, in milliseconds, at least 100. Unset, each tool keeps its own limit (a minute for most, raised with the time limits above). A value that is not a whole number of at least 100 stops the server at start |
 | `SCENESCOUT_LIVE` | the server | `off` keeps the live view closed |
-| `SCENESCOUT_OPEN` | the server | What opens in the default browser: `live` (the live view, on attach), `report` (`report.html`, when `scout_report` writes it), `both` or `none`. Unset: `both` on a local desktop session, headed or headless; `none` in CI, over SSH, or on Linux with no display. `none` for a developer who wants no tabs. A `scout_attach` `open` wins over it. `ci` runs its server with `none` unless this is set |
+| `SCENESCOUT_OPEN` | the server | What opens in the default browser: `live` (the live view, on attach), `report` (`report.html`, when `scout_report` writes it), `both` or `none`. Unset: `both` on a local desktop session, headed or headless; `none` in CI, over SSH, or on Linux with no display. `none` for a developer who wants no tabs. Set, it is also an explicit choice in CI, over SSH or with no display. A `scout_attach` `open` may ask for less than it allows, never more: what it leaves out stays shut (`none` shuts both), and with it unset an `open` is refused in CI, over SSH or with no display; the attach result names what was not opened and why. `ci` runs its server with `none` unless this is set |
 | `SSH_CONNECTION` | the server | Set by SSH; nothing opens in a browser by default over SSH |
 | `SSH_TTY` | the server | Set by SSH, as `SSH_CONNECTION` |
 | `DISPLAY` | the server | On Linux and other Unix systems, with neither this nor `WAYLAND_DISPLAY` set there is no display, and nothing opens in a browser by default |
@@ -441,7 +460,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.28.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.29.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|
@@ -525,7 +544,7 @@ What an agent can pass when it attaches a session. You rarely set these by hand;
 | `navTimeoutMs` | `SCENESCOUT_NAV_TIMEOUT_MS`, else `20000` | 1000 to 300000 |
 | `dedup` | `SCENESCOUT_DEDUP`, else `rule` | `judge` asks a model, only when `SCENESCOUT_DEDUP=judge` is in the server's environment (the argument alone is refused with a note); it asks whether a filing the rule keeps apart from everything recorded is one of the open findings on its page; it needs a key in the server's environment and sends the findings' titles, categories and evidence, and the page's path, to the provider. For the whole run |
 | `planId` | none | The guided plan this attach carries out (`gp-…`). Once any guided plan is built in the server, an attach above `observe` needs an accepted plan's id, in no mode above the plan's and on the plan's site. While a plan is open, an attach passing `readPosts` or `trustedEmbeds` is refused, and a plan no session carries any more must be confirmed again ([Safety model](Safety-model#care-levels-in-a-guided-check)) |
-| `open` | `SCENESCOUT_OPEN`, else by context | `live`, `report`, `both` or `none`: open the live view on this attach and `report.html` when `scout_report` writes it. Unset, both open on a local desktop session, headed or headless, and nothing opens in CI, over SSH, or on Linux with no display |
+| `open` | `SCENESCOUT_OPEN`, else by context | `live`, `report`, `both` or `none`: ask to open the live view on this attach and `report.html` when `scout_report` writes it. It may ask for less than `SCENESCOUT_OPEN` allows, never more, and with that unset CI, SSH and no display refuse it; the attach result names what was not opened and why. Unset, both open on a local desktop session, headed or headless, and nothing opens in CI, over SSH, or on Linux with no display |
 
 ## MCP prompts
 

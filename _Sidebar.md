@@ -11,6 +11,7 @@
 - [Signing in](Signing-in)
 - [Recipes](Recipes)
 - [Safety model](Safety-model)
+- [What leaves the machine](What-leaves-the-machine)
 
 #### Reference
 
