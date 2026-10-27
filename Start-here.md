@@ -122,12 +122,12 @@ Registering through each command above has been run against Codex CLI, Gemini CL
 
 ### A client that `install` does not know
 
-Add a stdio server to the client's configuration whose command is `npx -y scenescout@3.31.0 serve`. Most clients accept this shape (the first test downloads the browser it drives, once; `npx -y scenescout install --browser-only` does it beforehand):
+Add a stdio server to the client's configuration whose command is `npx -y scenescout@3.31.1 serve`. Most clients accept this shape (the first test downloads the browser it drives, once; `npx -y scenescout install --browser-only` does it beforehand):
 
 ```json
 {
   "mcpServers": {
-    "scenescout": { "command": "npx", "args": ["-y", "scenescout@3.31.0", "serve"] }
+    "scenescout": { "command": "npx", "args": ["-y", "scenescout@3.31.1", "serve"] }
   }
 }
 ```
@@ -140,7 +140,7 @@ That is the entry for Cursor (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a p
 ```json
 {
   "servers": {
-    "scenescout": { "type": "stdio", "command": "npx", "args": ["-y", "scenescout@3.31.0", "serve"] }
+    "scenescout": { "type": "stdio", "command": "npx", "args": ["-y", "scenescout@3.31.1", "serve"] }
   }
 }
 ```
@@ -153,7 +153,7 @@ That is the entry for Cursor (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a p
 ```toml
 [mcp_servers.scenescout]
 command = "npx"
-args = ["-y", "scenescout@3.31.0", "serve"]
+args = ["-y", "scenescout@3.31.1", "serve"]
 ```
 
 </details>
@@ -164,7 +164,7 @@ args = ["-y", "scenescout@3.31.0", "serve"]
 ```json
 {
   "context_servers": {
-    "scenescout": { "command": "npx", "args": ["-y", "scenescout@3.31.0", "serve"], "env": {} }
+    "scenescout": { "command": "npx", "args": ["-y", "scenescout@3.31.1", "serve"], "env": {} }
   }
 }
 ```
@@ -194,7 +194,7 @@ cd SceneScout
 npm run demo:serve         # http://127.0.0.1:4173
 ```
 
-It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.31.0/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
+It has three roles, picked on its sign-in page: a clerk who takes orders, a manager who approves them and an auditor who only reads. The [demo app's README](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/demo-app/README.md) lists every planted defect; read it after your run if you want to see what was missed.
 
 In a second terminal, open your agent in the cloned folder and ask:
 
@@ -236,7 +236,7 @@ The level is a contract that `scout_report` enforces for what the engine can see
 
 ## Reading the report
 
-`.scenescout/report.md` and `report.html` are laid out for whoever reads them first, in this order ([why](https://github.com/brunoboto96/SceneScout/blob/v3.31.0/docs/adr/0031-the-report-opens-with-a-summary-and-folds-the-technical-details.md)):
+`.scenescout/report.md` and `report.html` are laid out for whoever reads them first, in this order ([why](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0031-the-report-opens-with-a-summary-and-folds-the-technical-details.md)):
 
 1. **Summary**, in plain words, for anyone who does not read request signatures. It opens with one paragraph: which site was checked, when, for how long and with which care level, and what was found. Then the problems as a table, worst first: the impact (blocks users, annoying or cosmetic), the problem, where it was, what you would see and what was expected. Then each problem folded under its number and title: the steps that led to it, what was expected and what happened. Its id, category, severity, the evidence signature and route are folded once more inside it, under **Details for developers**.
 2. **Evidence**, only when a problem has a picture or the run was recorded: each problem's picture beside its number and title, with the frames recorded before it was filed.
@@ -281,7 +281,7 @@ It is the **Technical details** part, folded under the Summary and the Evidence 
 | **Role capability matrix** | Which role could reach what, on a run with more than one role |
 | **Pace and lane calibration** | On a parallel run, how the time was spent and whether each lane's stated confidence matched what was filed |
 
-[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.31.0/examples/report.md) is a complete report from the demo app.
+[examples/report.md](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/examples/report.md) is a complete report from the demo app.
 
 ### A picture of each finding
 
@@ -297,7 +297,7 @@ Every attach starts a small local page that shows each session: the tool it is r
 
 A session's close-up has a timeline of its steps. Clicking a step shows the page as it was after it, on every run: the live view holds a frame of each of the last 100 steps per session in memory (at most 12 MB a session), never on disk, and drops them when the session closes. Large pictures (a very wide viewport, say) fill that bound in fewer steps. A step whose frame is no longer held says so; a recorded run keeps every frame on disk instead ([Recording a run](#recording-a-run)). Taking these frames adds a few tens of milliseconds to each step.
 
-![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.31.0/examples/screenshots/live-view.png)
+![The live view during a run of three parallel agents against the demo app: one card per session, each with its role and objective, the task it is on, the tool it is running, a picture of its page, and a feed of the actions it just took](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.31.1/examples/screenshots/live-view.png)
 
 ```bash
 scenescout watch            # open the live view for the project in this folder
