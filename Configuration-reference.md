@@ -98,13 +98,13 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--sarif-file-anchor` | the running workflow's file, else `package.json`, else `README.md` | The repository file, relative to the repository root, that a `check.sarif` result points at when no saved flow raised it. See [SARIF locations](Ways-to-use-it#sarif-locations) |
 | `--record` | `SCENESCOUT_RECORD`, else off | Keep a frame after each route visit and each saved-flow step, and write `replay.html` (role → journey → step) beside the report, with the frames in `replay-frames/`. Given alone it means `on`; `--record off` wins over the variable |
 | `--video` | off | Record a WebM of each saved flow, and only of the flows, into `replay-videos/`, played on `replay.html` beside the journey's steps. Given alone it means `on` |
-| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/ci.md#a-test-report-from-a-template)) |
+| `--template` | none | A report template (JSON). On a recorded check, also write a test report laid out as the template says (`report.html`, or the file the template names) beside `replay.html`: each saved flow's steps with their expected and actual results, the deviations, and a SHA-256 manifest of the evidence. Needs `--record` ([test reports](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/ci.md#a-test-report-from-a-template)) |
 
 ### `scenescout ci`
 
 | Option | Default | |
 |---|---|---|
-| `--provider` | the one whose key is set | `anthropic` or `openai`. Required when both keys are set |
+| `--provider` | the one whose key is set | `anthropic`, `openai`, `bedrock`, `vertex` or `azure`. Required when both of the first two keys are set. A cloud is chosen only by naming it, and needs `--model` ([the clouds](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/ci.md#the-model)) |
 | `--model` | `claude-sonnet-5` or `gpt-6-luna` | The model id |
 | `--effort` | `low` | `none` (OpenAI only), `low`, `medium`, `high`, `xhigh` or `max` |
 | `--base-url` | the provider's own API | Another endpoint implementing the same API. Must be https, or plain http to `127.0.0.1` or `localhost`, with no credentials, query or fragment |
@@ -133,7 +133,7 @@ The address must be written in full, with `http://` or `https://`; one without i
 | `--out` | `<project>/.scenescout/ci` | Where the files go |
 | `--sarif-file-anchor` | as for `check` | The repository file each `ci.sarif` result points at |
 
-The API key has no option: it is read from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` only.
+The API key has no option: it is read from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, or from the variable of the cloud `--provider` names (`AWS_BEARER_TOKEN_BEDROCK`, `GOOGLE_OAUTH_ACCESS_TOKEN`, `AZURE_OPENAI_API_KEY`), only.
 
 ### `scenescout login`
 
@@ -316,6 +316,7 @@ A JSON file a team commits to set what SceneScout may do, which no agent can loo
 | `writeClassifier` | `standard`, `strict` | `standard` | Which classifier judges whether a write is destructive. `strict` turns the strict classifier on for every attach, `check` and first look whatever `SCENESCOUT_STRICT_WRITES` says; `standard` lets the environment turn it on ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
 | `refuseDestructiveGets` | `true`, `false` | `false` | `true` refuses, in `observe` and `read-only`, a page load whose address is a destructive command, whatever `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS` says; `false` lets the environment turn it on |
 | `authPosts` | a list of `"POST /path"` or `"POST https://host/path"` entries, at most 20 | no list | The only POSTs that count as signing in, in every mode, in place of the path rule. `[]` lets none count. `SCENESCOUT_AUTH_POSTS` may narrow it; entries it names outside the list are left out, and said so. While a guided plan is open, or when only a project's own file sets the list, a listed POST must also look like a sign-in by its path ([Safety model](Safety-model#what-counts-as-signing-in-in-observe)) |
+| `allowedWrites` | a list of `"METHOD /path"` or `"METHOD https://host/path"` entries, METHOD being `POST`, `PUT`, `PATCH` or `DELETE`, at most 50 | no list | The only writes that may leave the page in `observe`, `read-only` and `safe-write`. A listed write goes out whatever its path or body looks like; every other write is refused, a `POST` named in `readPosts` included. A method override is judged as the method it names, and a request naming two write methods, or a `PUT`, `PATCH` or `DELETE` carrying an override naming another, needs an entry for each. In every mode a `POST` counts as signing in only by `observe`'s narrow rule or by `authPosts`. `*` stands for one whole path segment, never one holding an encoded slash, backslash or dot segment; an entry has no query. A listed write in `safe-write` is not held to ownership. `[]` allows no write. `SCENESCOUT_ALLOWED_WRITES` may narrow it; entries it names outside the list are left out, and said so. While a guided plan is open, or when only a project's own file sets the list, a listed write must also pass the mode's own rules. `destructive` judges no write, so the list does not apply there ([Safety model](Safety-model#a-list-of-the-writes-that-may-leave-the-page)) |
 | `redactPageText` | `off`, `pii` | `off` | `pii` masks personal data in everything the `scout_*` tools return to the agent: email addresses, a phone number written after a word for one, and card numbers become `[email redacted]`, `[phone redacted]` and `[card number redacted]` in snapshots, page titles, API response bodies, console lines, network lines and findings. The oracles read the page as it is, before masking. Pictures are not masked. A project's own file can turn it on, never off. No preset sets it ([What leaves the machine](What-leaves-the-machine#masking-personal-data-in-page-text)) |
 
 The presets:
@@ -331,9 +332,9 @@ The presets:
 | `uploads` | `"fixtures"` |
 | `refuseDestructiveGets` | `true` |
 
-`strict` is the one-line answer for a team that wants every agent to look only, with nothing named by an argument, no file from disk uploaded, no link that reads as a delete followed, and nothing sent to a model but the agent's own conversation. A team that needs form submissions sets `"maxMode": "read-only"` beside it. No preset sets `writeClassifier`, `authPosts`, `egress`, `redactPageText` or `projectsRoot`: the strict classifier refuses writes the standard one lets out, `redactPageText` changes what the agent reads rather than what it may do, and the others name one app's endpoints, one machine's folders or a team's own trackers.
+`strict` is the one-line answer for a team that wants every agent to look only, with nothing named by an argument, no file from disk uploaded, no link that reads as a delete followed, and nothing sent to a model but the agent's own conversation. A team that needs form submissions sets `"maxMode": "read-only"` beside it. No preset sets `writeClassifier`, `authPosts`, `allowedWrites`, `egress`, `redactPageText` or `projectsRoot`: the strict classifier refuses writes the standard one lets out, `redactPageText` changes what the agent reads rather than what it may do, and the others name one app's endpoints, one machine's folders or a team's own trackers.
 
-**Where each lock shows.** The attach result's `🔒 CONFIG:` line, and the `Config:` line `check`, `ci` and a first look print, name the file and each lock it applied: a mode or default it lowered, entries it left out of an environment list, and `writeClassifier`, `refuseDestructiveGets` and `authPosts` when the file sets them. The session's own lines name where each write-judgement setting came from (the config or the environment variable). `scenescout policy explain` judges a request with the same settings, and its last line names them.
+**Where each lock shows.** The attach result's `🔒 CONFIG:` line, and the `Config:` line `check`, `ci` and a first look print, name the file and each lock it applied: a mode or default it lowered, entries it left out of an environment list, and `writeClassifier`, `refuseDestructiveGets`, `authPosts` and `allowedWrites` when the file sets them. The session's own lines name where each write-judgement setting came from (the config or the environment variable). `scenescout policy explain` judges a request with the same settings, and its last line names them.
 
 ## Environment variables
 
@@ -366,6 +367,7 @@ The presets:
 | `SCENESCOUT_STRICT_WRITES` | the server, `check`, `ci`, a first look, `policy explain` | `1` judges whether a write is destructive with the strict classifier: identifiers split into words in command values and GraphQL mutations as well as the path (`?op=deleteUser`, `productDelete`), the query's command keys (`?action=delete`), the whole body, and more verbs (cancel, refund, terminate, disable, trash, erase). Unset or `0`: the standard classifier. Any other value stops the attach with an error. It refuses far more than the standard classifier, lets out three of its false alarms, and is read while a guided plan is open ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
 | `SCENESCOUT_REFUSE_DESTRUCTIVE_GETS` | the server, `check`, `ci`, a first look, `policy explain` | `1` refuses, in `observe` and `read-only`, a page load whose address is a destructive command (`/items/3/delete`, `/orders/3/cancel`, `?action=delete`). Unset or `0`: such a link is followed like any other, unless the config's `refuseDestructiveGets` is `true`. Any other value stops the attach with an error ([Safety model](Safety-model#stricter-judgement-of-destructive-writes)) |
 | `SCENESCOUT_AUTH_POSTS` | the server, `check`, `ci`, a first look, `policy explain` | The only POSTs that count as signing in, in every mode: entries such as `POST /api/login` or `POST https://idp.example.com/oauth/token`, separated by commas or new lines, written as `SCENESCOUT_READ_POSTS` entries are. Unset or empty: sign-in is recognised by its path. A listed endpoint is still refused when it looks destructive (to the strict classifier when `SCENESCOUT_STRICT_WRITES` is on) or carries a method override naming another method. When the config sets `authPosts`, only entries that list also names are kept. While a guided plan is open, a listed POST must also look like a sign-in by its path ([Safety model](Safety-model#what-counts-as-signing-in-in-observe)) |
+| `SCENESCOUT_ALLOWED_WRITES` | the server, `check`, `ci`, a first look, `policy explain` | The only writes that may leave the page in `observe`, `read-only` and `safe-write`: entries such as `POST /api/things` or `DELETE https://api.example.com/v1/things/*`, separated by commas or new lines. Unset or empty: writes are judged by the mode. When the config sets `allowedWrites`, only entries that list also names are kept. Entries it cannot read are named in the attach and not listed ([Safety model](Safety-model#a-list-of-the-writes-that-may-leave-the-page)) |
 | `SCENESCOUT_PROJECTS_DIR` | the server | The absolute folder that holds one folder per tested site, for an attach with no `projectPath` and a client with no workspace folder. Default: `SceneScout` in the documents folder (`~/Documents` on macOS, `%USERPROFILE%\Documents` on Windows, `XDG_DOCUMENTS_DIR` else `~/Documents` on Linux). `off` makes `projectPath` required. A `scout_attach` `projectPath` wins over it |
 | `USERPROFILE` | the server | Windows: the folder whose `Documents` holds the default `SceneScout` folder |
 | `XDG_DOCUMENTS_DIR` | the server | Linux: the documents folder that holds the default `SceneScout` folder, read before `~/.config/user-dirs.dirs` |
@@ -380,6 +382,13 @@ The presets:
 | `SCENESCOUT_FROM_RUN_TURNS_PER_PAGE` | the server, `ci` | A whole number from 1 to 200 (default 7): turns a continued `ci` run budgets per page, which caps how many pages it takes on. `--from-run-turns-per-page` wins over it |
 | `ANTHROPIC_API_KEY` | `ci`; the server with the dedup judge on | The Anthropic key. The only way to give one |
 | `OPENAI_API_KEY` | `ci`; the server with the dedup judge on | The OpenAI key. The only way to give one |
+| `AWS_BEARER_TOKEN_BEDROCK` | `ci --provider bedrock` | An Amazon Bedrock API key, sent as a bearer token to Bedrock only |
+| `AWS_REGION` | `ci --provider bedrock` | The region in Bedrock's address, e.g. `us-east-1`; `AWS_DEFAULT_REGION` is read when this is unset. Not needed with `--base-url` |
+| `GOOGLE_OAUTH_ACCESS_TOKEN` | `ci --provider vertex` | A Google OAuth access token, sent as a bearer token to Vertex AI only |
+| `GOOGLE_CLOUD_PROJECT` | `ci --provider vertex` | The project in Vertex AI's address. Not needed with `--base-url` |
+| `GOOGLE_CLOUD_LOCATION` | `ci --provider vertex` | Where Vertex AI serves the model: `global`, the multi-region `us` or `eu`, or a region such as `us-east5`. Not needed with `--base-url` |
+| `AZURE_OPENAI_API_KEY` | `ci --provider azure` | The Azure OpenAI resource's key, sent in the `api-key` header to that resource only |
+| `AZURE_OPENAI_ENDPOINT` | `ci --provider azure` | The resource's https address, e.g. `https://my-resource.openai.azure.com`. Not needed with `--base-url` |
 | `SCENESCOUT_LOGIN_USERNAME` | `login --script` | Required: the test user's username or email |
 | `SCENESCOUT_LOGIN_PASSWORD` | `login --script` | The password. Required unless the sign-in is passwordless: then leave it unset and set a code below. Set but empty is refused |
 | `SCENESCOUT_LOGIN_TOTP_SECRET` | `login --script` | The base32 TOTP secret or `otpauth://` URI, when the form asks for a code |
@@ -505,7 +514,7 @@ A default of "empty" means the input is passed on only when set, so the CLI's ow
 
 ### Action: qa
 
-`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
+`uses: brunoboto96/SceneScout/qa@<exact tag>`, called by the [`/scenescout qa` workflow](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/examples/workflows/scenescout-qa.yml) in four stages. You normally configure it through the repository variables below rather than editing these inputs. Outputs: `run`, `pr`, `sha`, `url`, `focus`, `login`, `show`, `base`, `check`, `ref`, `check-workflow`, `pushed`.
 
 | Input | Default | |
 |---|---|---|

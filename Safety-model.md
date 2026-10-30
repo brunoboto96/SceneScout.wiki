@@ -4,7 +4,7 @@
 >
 > **What you will be able to do:** choose a write mode, read a refusal, name what may get through, and keep keys away from pull-request code.
 
-An agent that clicks around an app will, sooner or later, click Delete. SceneScout does not rely on the agent's judgement to prevent that: every request the page sends is checked on the network against the session's write mode, and a request the mode refuses never reaches the server. Why it is enforced there and not in the prompt: [ADR 2](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0002-enforce-the-write-policy-at-the-network-layer.md).
+An agent that clicks around an app will, sooner or later, click Delete. SceneScout does not rely on the agent's judgement to prevent that: every request the page sends is checked on the network against the session's write mode, and a request the mode refuses never reaches the server. Why it is enforced there and not in the prompt: [ADR 2](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0002-enforce-the-write-policy-at-the-network-layer.md).
 
 Only test apps you own or are authorised to test.
 
@@ -27,7 +27,7 @@ In a chat, the `/scenescout` skill also takes `--observe`, `--read-only`, `--saf
 
 ## Care levels in a guided check
 
-A guided check (the `scout_intake` form, or a panel building a plan with `scout_guided_plan`) never shows a mode's name. The person chooses a care level in plain words, and each is exactly one mode ([ADR 24](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0024-care-levels-in-plain-words-and-confirmations-only-the-person-gives.md)):
+A guided check (the `scout_intake` form, or a panel building a plan with `scout_guided_plan`) never shows a mode's name. The person chooses a care level in plain words, and each is exactly one mode ([ADR 24](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0024-care-levels-in-plain-words-and-confirmations-only-the-person-gives.md)):
 
 | The person chooses | Mode | Asked to confirm |
 |---|---|---|
@@ -86,7 +86,7 @@ A refused request is logged as `🛡 WRITE-POLICY blocked` in the tool result. T
 
 Each refused endpoint is named in full, with the explanation, the first time a session meets it. After that it is counted on one line (`3 repeat blocks of 1 known endpoint (POST …/beacon ×3, background)`), so a page that beacons to a monitoring endpoint on every load does not bury each result. Every request is still refused and still counted.
 
-The server never sees a refused request, but the page's own `fetch` or XHR is answered with a `403` in the server's place rather than dropped. The page's handling of a refusal then really runs, which is useful: a page that shows an error is behaving correctly, and a page that claims "Saved" is lying to its user. That second case is reported as `false_success`, a high finding ([ADR 9](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0009-a-refused-write-is-answered-not-dropped.md)). The errors the stand-in causes are not held against the app: a console or page error raised just after a block that reads as that refusal ("Failed to fetch", "Request failed with status code 403", "403 Forbidden", or the stand-in's own message) is left out of the findings, and the same wording with no block just before it is still reported. An alert or live region that appeared after the policy refused one of the current action's requests is marked `(after a write-policy block)` in the snapshot, so a message such as "You do not have permission" is read as the page answering the engine, not as a permission defect.
+The server never sees a refused request, but the page's own `fetch` or XHR is answered with a `403` in the server's place rather than dropped. The page's handling of a refusal then really runs, which is useful: a page that shows an error is behaving correctly, and a page that claims "Saved" is lying to its user. That second case is reported as `false_success`, a high finding ([ADR 9](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0009-a-refused-write-is-answered-not-dropped.md)). The errors the stand-in causes are not held against the app: a console or page error raised just after a block that reads as that refusal ("Failed to fetch", "Request failed with status code 403", "403 Forbidden", or the stand-in's own message) is left out of the findings, and the same wording with no block just before it is still reported. An alert or live region that appeared after the policy refused one of the current action's requests is marked `(after a write-policy block)` in the snapshot, so a message such as "You do not have permission" is read as the page answering the engine, not as a permission defect.
 
 `scout_request`, which calls the app's API directly as the session, meets the same policy. It carries the session's cookies and the Authorization header the page last sent to the app's own origin, on a read or a write; a header the page sent to another origin, such as an embedded widget's token, is never replayed. When a replay gets 401 while the page's own latest authorised request succeeded, the result says the replayed credential may be stale. A refused call returns `REFUSED by the write policy` instead of a status, because the server was never asked and the result proves nothing either way. Whatever a `scout_request` call meets, its answer is in that tool's result and nowhere else: a probe the server refuses is not reported as an `http_error` or `console_error` of the page the session visits next.
 
@@ -146,6 +146,7 @@ Which of those rules is a guarantee, and which is best effort:
 | Whether a `POST` is destructive | Best effort: words in the path, and a command key or a GraphQL mutation's name in the first 2,000 characters of the body; the query and the whole body too under `SCENESCOUT_STRICT_WRITES` | Network | `policy.ts` (`isDestructiveRequest`), `strict-writes.ts` |
 | Whether a GraphQL request is a write | Best effort. A `POST` you named as a read is refused when its body holds a `mutation` or `subscription`, or a persisted query whose text cannot be read. Outside that, a GraphQL `POST` is judged like any `POST`: by a destructive word after `mutation`, in the operation's or a field's name | Network | `policy.ts` (`graphqlWriteOperation`, `readPostAllowed`, `isDestructiveRequest`) |
 | A click on a destructive-labelled control, in `observe` and `read-only` | Best effort: the control's own name | The engine, before the click; the request it would send is still judged on the network | `policy.ts` (`isDestructive`, `destructiveLabelOf`) |
+| The operator's list of allowed writes (`allowedWrites`), when set | Guarantee: a write is on the list or refused, by method and path; a method override is judged as the method it names, and every write method a request names needs an entry. A path with a segment holding an encoded slash or backslash, or a dot segment once decoded, matches no entry. A listed write in `read-only` and `safe-write` is not held to the destructive classifier or to ownership, unless the list only narrows the mode's rules (a guided check, or a list only a project's own file sets) | Network | `write-allowlist.ts`, `route-guard.ts` (`routedWriteVerdict`) |
 | `observe`'s sign-in exemption | Best effort: the path, unless the config's `authPosts` or `SCENESCOUT_AUTH_POSTS` lists the sign-in requests | Network | `policy.ts` (`isAuthExempt`) |
 | Which records `safe-write` may change | Best effort: ids read from create responses; when unsure, the write is refused | Network | `ownership.ts` |
 | Masking a value typed into a field the page itself marks as secret: `type="password"` (now or when last read), an `autocomplete` of `current-password`, `new-password`, `one-time-code`, `cc-number`, `cc-csc` or `cc-exp…`, or a one-character box | Guarantee for the value the engine types: these field facts are read before any name, and typing is refused when they cannot be read. Text the page shows elsewhere that repeats the value is not covered | The engine, before the value is logged or returned | `sensitive.ts` (`secretFieldKind`), `browser.ts` |
@@ -176,7 +177,7 @@ Read these as a floor, not as a forecast:
 - **The corpus is synthetic.** The generator was written beside the classifiers it scores and shares their blind spots. Two shapes are written on purpose to be beyond the strict classifier (a verb no list names, and a verb used as a noun), and the corpus is about half destructive, so a real app's share of each shape, and so its rates, will differ.
 - **A miss** is a destructive request judged harmless; **a false alarm** is a harmless request judged destructive. Each row is the share of that shape's requests.
 - The standard classifier's miss rate is high because it reads the path and the first 2,000 characters of a body as text: it does not read a JSON-RPC method, a command in a query or form value, a GraphQL mutation named noun-first, or the verbs cancel, refund, terminate, disable, trash and erase. The strict classifier does. Use `observe` when nothing may change.
-- The corpus holds 4,000 requests so the run takes under a second in CI. The secret-field detector and the redaction have no generated corpus of this kind yet, so no rates are published for them.
+- The corpus holds 4,000 requests so the run takes under a second in CI.
 
 <!-- fuzz-rates:begin (generated by `npm run fuzz-rates`; do not edit by hand) -->
 
@@ -228,6 +229,101 @@ Harmless shapes (a false alarm is a harmless request judged destructive):
 
 <!-- fuzz-rates:end -->
 
+## Measured miss and false-alarm rates of the redaction
+
+What is masked or redacted before anything is written is also pattern matching, so it is measured the same way. `scripts/sensitive-fuzz.ts` generates inputs, with invented values and made-up domains, for the six detectors in `sensitive.ts`: whether a field is a secret (from its type, `autocomplete`, name, id, label and placeholder), the value typed into a secret field, a parameter named for a secret (`?pin=…`), an email address, a phone number after a word for one, and a card number. Each shape of real secret is paired with a near miss that differs in the one fact that makes it a secret: an address on a reserved example domain, the same digits with a wrong check digit, a number after `Hotel` rather than `Phone`. The tables below are that script's output for a fixed corpus size and seed. A test holds them equal to a fresh run; after a change, regenerate them with `npm run sensitive-rates`.
+
+- **A miss** is a secret left readable (for a field, a field not taken for a secret); **a false alarm** is text with no secret in it that was altered (for a field, one masked). Each row is the share of that shape's inputs.
+- **The corpus is synthetic.** The generator was written beside the detectors and shares their blind spots, and each detector gets an equal share, so a real app's mix, and so its rates, will differ. Read the tables as a floor on what is missed.
+- **Masking errs towards hiding.** The false alarms are names that hold a secret's word beside another (`pin_location`, `secret santa`): a masked value costs a repro one typed value, an unmasked secret is published in every report. A secret's name followed only by a word about it (`token_count`, `api key count`, "Password hint") names a setting and is not masked.
+- Credential shapes in free text (access keys, bearer tokens and similar) are matched in `redact.ts` and are not part of this corpus.
+
+<!-- sensitive-rates:begin (generated by `npm run sensitive-rates`; do not edit by hand) -->
+
+Run: 6,000 generated inputs, seed 538, in equal shares per detector.
+
+| Detector | Secrets left readable | Text without a secret altered |
+| --- | --- | --- |
+| secret field | 0 of 603 (0.0%) | 15 of 397 (3.8%) |
+| typed value | 0 of 429 (0.0%) | 27 of 571 (4.7%) |
+| secret parameter | 0 of 625 (0.0%) | 13 of 375 (3.5%) |
+| email address | 0 of 502 (0.0%) | 0 of 498 (0.0%) |
+| phone number | 0 of 334 (0.0%) | 0 of 666 (0.0%) |
+| card number | 0 of 445 (0.0%) | 0 of 555 (0.0%) |
+| All six | 0 of 2938 (0.0%) | 55 of 3062 (1.8%) |
+
+Secret shapes (a miss is a secret left readable, or a field not taken for one):
+
+| Detector | Shape | Looks like | Inputs | Misses |
+| --- | --- | --- | --- | --- |
+| secret field | autocomplete token | `autocomplete="current-password"`, `one-time-code`, `cc-number` | 67 | 0 (0.0%) |
+| secret field | label in another language | "Passwort", "Contraseña", "Mot de passe", "Пароль" | 67 | 0 (0.0%) |
+| secret field | one box per character | a code split into boxes with `maxlength=1` | 67 | 0 (0.0%) |
+| secret field | password shown by a toggle | a password box turned to `type=text` by a show-password button | 67 | 0 (0.0%) |
+| secret field | secret in the id | `id="confirm-password"` | 67 | 0 (0.0%) |
+| secret field | secret in the label | a label reading "Verification code" | 67 | 0 (0.0%) |
+| secret field | secret in the name | `name="newPassword"`, `api_key`, `CLIENT-SECRET` | 67 | 0 (0.0%) |
+| secret field | secret in the placeholder | placeholder "Enter your PIN" | 67 | 0 (0.0%) |
+| secret field | type=password | `<input type="password">` | 67 | 0 (0.0%) |
+| typed value | previous content quoted | a typed entry that quotes `existing content "…"` | 143 | 0 (0.0%) |
+| typed value | secret field's typed value | `textbox "Password" ← "…"` | 143 | 0 (0.0%) |
+| typed value | value with an escaped quote | a typed value holding `\"` | 143 | 0 (0.0%) |
+| secret parameter | credential name outside a field's vocabulary | `?code=…`, `?sig=…`, `?X-Amz-Signature=…`, `?sid=…` | 125 | 0 (0.0%) |
+| secret parameter | form body | `username=maya&password=…` | 125 | 0 (0.0%) |
+| secret parameter | fragment | `/cb#access_token=…&state=…` | 125 | 0 (0.0%) |
+| secret parameter | nested form name | `user[password]=…`, `user%5Bpassword%5D=…` | 125 | 0 (0.0%) |
+| secret parameter | secret named in a query | `/login?password=…`, `?pin=…`, `?access_token=…` | 125 | 0 (0.0%) |
+| email address | address followed by a colon | `maya@…: password reset sent` | 84 | 0 (0.0%) |
+| email address | address in a sentence | "Signed in as maya.okafor@…" | 84 | 0 (0.0%) |
+| email address | address with a non-ASCII local part | `josé@…` | 83 | 0 (0.0%) |
+| email address | address with its @ and dot spelled out | `maya [at] domain [dot] com` | 83 | 0 (0.0%) |
+| email address | percent-encoded address in a link | `?email=maya%40…` | 84 | 0 (0.0%) |
+| email address | plus-tagged address | `maya+news@…` | 84 | 0 (0.0%) |
+| phone number | international number after a phone word | "Phone: +44 20 7946 0958" | 112 | 0 (0.0%) |
+| phone number | national number after a phone word | "Tel (555) 123-4567", "Mobile 030 123 45 67" | 111 | 0 (0.0%) |
+| phone number | typed into a phone field | `textbox "Phone number" ← "+44 …"` | 111 | 0 (0.0%) |
+| card number | card number in a sentence | "Order 18 charged to 4111…" | 111 | 0 (0.0%) |
+| card number | card number in groups | "Card 4111 1111 …", "3782-822463-10005" | 111 | 0 (0.0%) |
+| card number | card number in one run | "Card 4111…" (16 digits, no spaces) | 112 | 0 (0.0%) |
+| card number | card number with non-breaking spaces | a card typeset with non-breaking spaces | 111 | 0 (0.0%) |
+
+Near-miss shapes (a false alarm is text or a field with no secret in it, altered or masked):
+
+| Detector | Shape | Looks like | Inputs | False alarms |
+| --- | --- | --- | --- | --- |
+| secret field | autocomplete for another field | `autocomplete="email"`, `given-name`, `off` | 66 | 0 (0.0%) |
+| secret field | code that is not a sign-in code | "Promo code", "Postal code", "Country code" | 66 | 0 (0.0%) |
+| secret field | field name that starts like a secret | `passwordless`, `secretary`, `spinner`, `tokenizer`, "Boarding pass" | 66 | 6 (9.1%) |
+| secret field | plain text field | `name="username"`, "Search", "City" | 67 | 0 (0.0%) |
+| secret field | setting about a secret | `password_hint`, "Password strength", `token_count` | 66 | 9 (13.6%) |
+| secret field | single-character box that is not a code | a `maxlength=1` checkbox, radio or email box | 66 | 0 (0.0%) |
+| typed value | field about a secret | `textbox "Password hint" ← "…"` | 143 | 16 (11.2%) |
+| typed value | field that starts like a secret | `textbox "Boarding pass" ← "…"` | 143 | 11 (7.7%) |
+| typed value | ordinary field's typed value | `textbox "City" ← "…"` | 143 | 0 (0.0%) |
+| typed value | secret word typed into an ordinary field | `textbox "Comment" ← "password"` | 142 | 0 (0.0%) |
+| secret parameter | ordinary parameter | `?page=2&q=widgets` | 125 | 0 (0.0%) |
+| secret parameter | parameter name that starts like a secret | `?token_count=5`, `?passwordless=1`, `?country_code=NL`, `?pin_location=…` | 125 | 13 (10.4%) |
+| secret parameter | secret word as a value | `?q=password` | 125 | 0 (0.0%) |
+| email address | address on a reserved example domain | `maya@example.com`, `@corp.test` | 83 | 0 (0.0%) |
+| email address | at and dot in prose | "meet at noon", "the dot matrix" | 83 | 0 (0.0%) |
+| email address | handle without a domain | `Follow @name` | 83 | 0 (0.0%) |
+| email address | image file with a density suffix | an image file named with a density suffix, `@2x` before its extension | 83 | 0 (0.0%) |
+| email address | package specifier | `npm install pkg@1.4.2` | 83 | 0 (0.0%) |
+| email address | repository address over SSH | `git@host:team/repo.git` | 83 | 0 (0.0%) |
+| phone number | date after a phone word | "Phone: 2026-10-11" | 111 | 0 (0.0%) |
+| phone number | dotted version after a phone word | "Contact" followed by a dotted version number | 111 | 0 (0.0%) |
+| phone number | list of years after a phone word | "Mobile 2024 2025 2026" | 111 | 0 (0.0%) |
+| phone number | number after a word that contains tel | "Hotel 555 123 4567", "Intel …" | 111 | 0 (0.0%) |
+| phone number | number too short to be a phone number | "Phone: 555-123" | 111 | 0 (0.0%) |
+| phone number | number with no word for a phone before it | "Order +44 20 7946 0958" | 111 | 0 (0.0%) |
+| card number | decimal with a long whole part | "Balance 4111111111.111111" | 111 | 0 (0.0%) |
+| card number | list of years | "Totals for 2023 2024 2025 2026" | 111 | 0 (0.0%) |
+| card number | millisecond timestamp | `created 1700000000000` | 111 | 0 (0.0%) |
+| card number | passes the check, no network issues it | a 13-, 16- or 19-digit order id that starts with 1 or 7 | 111 | 0 (0.0%) |
+| card number | right layout, check digit wrong | a card's digits with the last digit changed | 111 | 0 (0.0%) |
+
+<!-- sensitive-rates:end -->
+
 ## What counts as signing in, in `observe`
 
 `observe` lets a session sign in, sign out and refresh its token, and nothing else that writes. It tells those requests apart by their path, which is best effort:
@@ -237,6 +333,20 @@ Harmless shapes (a false alarm is a harmless request judged destructive):
 - Signing up, changing or resetting a password, verifying an email and creating users are refused like any other write, and so is anything that looks destructive (to the strict classifier, when it is on) and any sign-in path whose method override names another method.
 
 When sign-in happens before the run (`scenescout login`, a saved role), you can replace the path rule with a list: set `SCENESCOUT_AUTH_POSTS` to the sign-in requests, written as [read POSTs](#post-endpoints-that-only-read) are (`POST /api/login`, `POST https://idp.example.com/oauth/token`). Then only those POSTs count as signing in, in every mode, and the attach says so. A listed endpoint is still refused when it looks destructive, to the [strict classifier](#stricter-judgement-of-destructive-writes) when that is on, or when it carries a method override: a `POST /api/login?_method=DELETE` is judged as a `DELETE`, and no `DELETE` is a sign-in. The list is the operator's: whatever it names goes out of `observe` as a sign-in, so name only sign-in requests. While a guided plan is open, the list only narrows the path rule: a POST must be listed and also look like a sign-in by its path. A list only a project's own config file sets is held the same way, since that file may only tighten. A GraphQL endpoint carries every operation on one path, so neither rule tells its sign-in mutation apart: `observe` refuses it, and listing the endpoint lets every mutation sent to it that does not look destructive out as a sign-in. The [config file](Configuration-reference#the-config-file) sets it as `authPosts`, which `SCENESCOUT_AUTH_POSTS` may only narrow; without one it is read from the server's environment, which an agent cannot change. Sign-in requests no path rule can recognise, such as one whose path is a method call (`accounts:signInWithPassword`), need this list.
+
+## A list of the writes that may leave the page
+
+Judging a write by its words is best effort. When you would rather the guarantee rest on a list, name the writes the test may make: set the config's `allowedWrites`, or `SCENESCOUT_ALLOWED_WRITES` for the server, `check`, `ci` and a first look. Each entry is a write method and a path, `POST /api/things`, `PUT /api/things/*` or `DELETE https://api.example.com/v1/things/*`; `*` stands for one whole path segment, never one holding an encoded `/` or `\`, or that is a dot segment once decoded (`%2F`, `%2e%2e`), or that holds an escape that cannot be decoded, which matches no entry; an entry carries no query.
+
+With a list set, in `observe`, `read-only` and `safe-write`:
+
+- A write on the list goes out, whatever its path or body looks like. The list does not ask the classifiers, so one endpoint that carries many operations (a single GraphQL path) lets all of them out. In `safe-write` a listed write also goes out whether or not the run created the record, so `PUT /api/things/*` lets out a change to any record: the list replaces the ownership rule, and an entry is a promise that every write it matches is safe to send.
+- Every other write is refused, including one the mode would have let out and a `POST` named in `readPosts`. The same path by another method, or a near path, is not on the list.
+- A method override is judged as the method it names: a `POST` carrying `X-HTTP-Method-Override: DELETE` meets a `DELETE` entry, not a `POST` one. A request that could be read as more than one write, because its overrides name different methods or a `PUT`, `PATCH` or `DELETE` carries one naming another, goes out only when every method it names has an entry.
+- Reads are unchanged. While a list is set, a `POST` counts as signing in only by `observe`'s narrow rule, or by `authPosts`, in every mode: the wider path rule `read-only` and `safe-write` otherwise use, which lets out any `POST` with `verify`, `session` or `password` in its path, is not applied, so a sign-in only that rule recognised is refused until `authPosts` names it. A write from another site's frame, or from a page an embed moved off the app that is not a sign-in, is refused before the list is asked.
+- `destructive` judges no write, so the list does not apply there; `maxMode` keeps a project out of it.
+
+Only the operator names an entry: there is no attach argument. The environment may only narrow the config's list, a project's own file may only narrow the operator's, and in a guided check, or for a list only a project's file sets, a listed write must also pass the mode's own rules, so the list never lets out a write the mode would refuse. A `[]` list allows no write. `scenescout policy explain` shows the list's verdict for a request and `scenescout config explain` shows the list and where it came from.
 
 ## POST endpoints that only read
 
@@ -261,7 +371,7 @@ The engine records the identifiers of records created in this server process, fr
 
 - **WebSocket messages.** Only HTTP is inspected. In `observe` the engine says so, once per session, when the app opens a socket; in the other modes it does not, since they let writes out anyway. A `scenescout check` report lists the sockets each saved flow's page opened.
 - **What a `GET` does on the server.** Page loads, links and a script's reads go out in every mode, to the app and to any other site the page loads from. A link that changes something just by being opened (an unsubscribe or a one-click confirm link), or a server that changes data on a `GET`, is not stopped, unless [destructive page loads are refused](#stricter-judgement-of-destructive-writes), and that setting recognises only addresses that read as a command.
-- **Later hops of a redirect in Firefox and WebKit.** A `307` or `308` redirect keeps a write's method and body. The first request is judged in every browser; in Chromium the browser-level interception judges each later hop too, but Firefox and WebKit follow it without asking ([ADR 2](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0002-enforce-the-write-policy-at-the-network-layer.md)). Use Chromium, the default, where that matters.
+- **Later hops of a redirect in Firefox and WebKit.** A `307` or `308` redirect keeps a write's method and body. The first request is judged in every browser; in Chromium the browser-level interception judges each later hop too, but Firefox and WebKit follow it without asking ([ADR 2](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0002-enforce-the-write-policy-at-the-network-layer.md)). Use Chromium, the default, where that matters.
 - **What an allowed request does.** The policy decides whether a request leaves, not what the server does with it: a plain `POST` that `read-only` lets out can change a record that was there.
 - **Service workers outside Chromium.** The policy intercepts requests, and only Chromium lets a request a service worker sends be intercepted, so Firefox and WebKit are not allowed to register service workers.
 - **Shared workers.** A request a shared worker sends cannot be intercepted in any browser, so pages get no shared workers unless the mode is `destructive`, and the app does that work on the page instead.
@@ -286,7 +396,7 @@ Frames that were not read are listed on a `FRAMES` line, and the summary should 
 - Text the run keeps (findings, notes, the action log, addresses) is also cleared of credential shapes (provider keys such as `sk-ant-…`, `xoxb-…`, `AIza…`, `glpat-…` and `npm_…`, a private key's PEM or PGP block, a bearer token even of letters only), a value of any length set against a secret's name with a colon or an equals sign (`password: hunter2`, `client_secret=…`; a word about the field or a verdict on it, as in `Password: required` or `Token: revoked`, and a value shown masked as `••••`, stay), a PIN or a sign-in code written after its word (`PIN 4821`, `PIN code 4821`, `code 482913`, `code 482 913`, `OTP 482913`; an error, status, postal, coupon or invoice code stays), values typed after a label that names a secret, the value of a parameter named for one (`?password=…` from a form sent by GET, `#access_token=…`, `?senha=…`, `?code=…`, `X-Amz-Signature=…`, `sessionid=…`, a name percent-encoded or not), email addresses (also written with `(at)` and `(dot)`, with a quoted local part or at an IP literal; a repository's SSH address such as `git@host:team/repo.git` stays), phone numbers written right after a word for one (`Phone: +44 20 7946 0958`, `Tel. 030 123 45 67`, `Call`, `WhatsApp`, `Contact`, `Ph:`, `T:`, a value typed into a field labelled `Mobile`, in the languages above, including the word written together with "number" as in `Telefonnummer`; a number with no such word before it stays, since a signed amount such as `+1 234 567` reads exactly like one) and card numbers (digits that pass the Luhn check and start with a prefix a card network issues from, at a length it issues: Visa, Mastercard, American Express, Discover, JCB, Diners Club, UnionPay, Maestro, Mir, RuPay, China T-Union, BORICA, UzCard, Humo, Troy and the national networks in Maestro's ranges; and Maestro's 12-digit cards; in one run of digits, or grouped by spaces, non-breaking, thin or figure spaces, hyphens, dots or slashes, a separator with spaces around it included). When the browser refuses to fill a secret field, the error says so without the value Playwright quotes. An address on a reserved example domain (`example.com`, `.test`) stays, and so do digits that are not a card number (an order number, a list of years or other numbers, a timestamp, an address, a version, a date or a decimal written with dots). An id that starts as a card network's numbers do and passes the Luhn check cannot be told from a card number, and is redacted. A picture is not text: this redaction cannot read a screenshot or a recorded frame, which is why secret fields are painted over in pictures (below).
 - A store written by an older version is cleaned the first time a newer one opens it: the findings, tickets and their verdicts, lanes' stated decisions and every earlier session's action log in `.scenescout/` go through the current redaction once, are written back owner-only, and `memory.json` records which redaction they have been through, so the work is done again only after the redaction changes. A log another process is still writing is left for the next open. What an older version wrote cannot always be recognised afterwards: a value typed into a password field whose label names no secret reads as an ordinary value in the old text, and stays.
 - **Secret fields are painted over in pictures.** Every field the rule above calls secret is covered with a solid magenta box (`#FF00FF`) before a picture is taken, whether it is empty or holds a value: in `scout_screenshot`, `scout_capture`, a finding's picture, a recorded frame (a recorded run's and a recorded check's), a baseline, and the live view's still pictures. This covers a password shown as text after a show-password toggle while its name, id, label, placeholder or `autocomplete` still says it is a password (a field that was secret only by `type="password"` stays painted once the toggle makes it text, if the engine read it as a password before: it typed into it or took a picture of it), a card number in a plain text box marked `autocomplete="cc-number"`, and fields inside embedded frames. A frame whose fields cannot be read in time has every field in it painted, and so does a frame with more than 32 secret fields (a grid of one-character boxes, say), since painting each by itself would slow every picture of it; and a frame too stuck to paint fails the picture rather than leaving it unpainted. A frame the page adds in the instant between reading the fields and taking the picture is not painted. Only the field is covered: text elsewhere on the page that repeats the secret is not, and a field the rule does not call secret is pictured as it is. The paint is the same on every run, so two baselines of a page still compare, but a baseline saved by an earlier version that pictured a secret field differs once at that field: take it again with `--baseline update`. Two kinds of moving picture are not painted, because the browser films them without asking: a check's video (`--video`) and the live view's streamed screencast in Chromium (in Firefox and WebKit the stream is made of still pictures, which are painted). Neither is a secret's only route out (the video is saved where you asked; the stream is shown on this machine only and never written), but do not film a run that types real credentials.
-- The live view writes nothing to disk ([ADR 7](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0007-the-live-view-is-local-read-only-and-leaves-nothing-behind.md)). A recorded run does, which is why recording must be asked for ([ADR 8](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0008-a-recorded-run-is-evidence-and-must-be-asked-for.md)).
+- The live view writes nothing to disk ([ADR 7](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0007-the-live-view-is-local-read-only-and-leaves-nothing-behind.md)). A recorded run does, which is why recording must be asked for ([ADR 8](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0008-a-recorded-run-is-evidence-and-must-be-asked-for.md)).
 - `scout_upload` generates its file in memory. A `filePath` you give it is fenced to the project under test by its real path, and a file that looks like a credential is refused even inside the project: a dotfile or anything in a hidden folder (the `.scenescout/fixtures/` folder aside, though not a dotfile or hidden folder inside it), `.env` and `.env.*`, an SSH key (`id_rsa`, `id_ed25519`, any `id_…` with no extension but `.pub`, and a key type's name with anything after it, such as `id_rsa.bak`), `*.pem`, `*.key`, `*.p8`, `*.p12`, `*.pfx`, `*.ppk`, `*.jks`, `*.keystore`, `*.asc`, `*.kdbx`, `.npmrc`, `.netrc`, `.pgpass`, and anything under a `.ssh`, `.aws`, `.gnupg`, `.config`, `.kube` or `.docker` folder, wherever that folder sits in the path, the project's own included. The name is judged on the path as given and on the file a link leads to, so a link named `avatar.png` into `.ssh/` is refused, and so is a link named `.env` to anything. A name is read as Windows opens it, without trailing dots or spaces or a `:` stream suffix, so `server.pem.` is refused too. A run plan's upload step that names a path goes through the same rule; a saved flow uploads generated fixtures only, and a generated fixture never touches the disk. To upload such a file on purpose, list its exact path in the server's `SCENESCOUT_UPLOAD_ALLOW` ([Configuration reference](Configuration-reference#environment-variables)); the agent cannot set it, and the file must still be inside the project. A [config file](Configuration-reference#the-config-file) with `uploads: "fixtures"` (the `strict` preset's) sends no file from disk at all, listed or not.
 - A `storageStatePath` given to `scout_attach` must be inside the project (its `.scenescout/auth/` included), by its real path, and not under a `.ssh`, `.aws`, `.gnupg`, `.config`, `.kube` or `.docker` folder, unless the server's `SCENESCOUT_STORAGE_STATE_ALLOW` lists that exact file. `--storage-state` given to `check` or `ci` was named by you, not the agent, so it is read wherever it is. A file that is not a valid storage state is refused with its path only: the message never quotes what is in it.
 
@@ -299,11 +409,11 @@ The folder an attach names as `projectPath` decides what the run may touch on yo
 ## Keys and forks in CI
 
 - **`scenescout check` needs no key and no secret.** It can run on every pull request, forks included.
-- **`scenescout ci` reads the model key from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` and nowhere else.** There is no option or action input for it. The browser and the MCP server run in a child process started without the key, and every line the run prints or writes is passed through a redaction of the key values and of anything shaped like a provider key.
+- **`scenescout ci` reads the model key from `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, or the variable of the cloud `--provider` names, and nowhere else.** There is no option or action input for it. The browser and the MCP server run in a child process started without the key, and every line the run prints or writes is passed through a redaction of the key values and of anything shaped like a provider key.
 - **The dedup judge sends finding text to the model's provider.** A `scenescout ci` run asks its model, by default, whether a finding the dedup rule keeps apart is one already open on the same page, sending the two findings' titles, categories and evidence, and the page's path (`--dedup rule` asks nothing). The MCP server makes those calls only when `SCENESCOUT_DEDUP=judge` is in its environment, and then with a key from that environment: an agent's `scout_attach {dedup: "judge"}` alone is refused, so only the person running the server can send findings to a provider (and `SCENESCOUT_DEDUP_BASE_URL` lets that person send them to a private endpoint instead of the provider's own); in a CI run it asks through the run, so the server's process still never holds the key.
 - **A fork's pull request gets no secrets under `pull_request`**, so `scenescout ci` exits 2 there for want of a key. Do not work around that with `pull_request_target` or `workflow_run` while checking out and starting the fork's app: the fork's code would run beside the key, and its pages would be the text the model reads.
-- **`/scenescout qa` keeps the key away from pull-request code by construction.** The job that holds the key checks out nothing, builds nothing and runs SceneScout from an exact release tag against an already-deployed preview. The team-membership token reaches only the gate job. Forks are refused unless `SCENESCOUT_QA_ALLOW_FORKS` is `true`, and the run stays `read-only` ([ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md)).
-- **`/scenescout qa check` holds no key and runs the project's own workflow.** The comment dispatches the workflow named by `SCENESCOUT_QA_CHECK_WORKFLOW` on the pull request's branch, with the repository's secrets, as that branch's copy of the workflow defines it. The commenter starts it: any account the allowlist admits, which may have no write access, can start it on someone else's branch in the same repository. Keep the allowlist to people you would trust to start that workflow by hand. Forks are always refused. The verdict is only as trustworthy as the branch, because the branch's own workflow writes the `check.json` the reply reads; treat the reply as that run's report, and keep merge gates in the repository's required checks ([ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md), amendment "the project's own check").
+- **`/scenescout qa` keeps the key away from pull-request code by construction.** The job that holds the key checks out nothing, builds nothing and runs SceneScout from an exact release tag against an already-deployed preview. The team-membership token reaches only the gate job. Forks are refused unless `SCENESCOUT_QA_ALLOW_FORKS` is `true`, and the run stays `read-only` ([ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md)).
+- **`/scenescout qa check` holds no key and runs the project's own workflow.** The comment dispatches the workflow named by `SCENESCOUT_QA_CHECK_WORKFLOW` on the pull request's branch, with the repository's secrets, as that branch's copy of the workflow defines it. The commenter starts it: any account the allowlist admits, which may have no write access, can start it on someone else's branch in the same repository. Keep the allowlist to people you would trust to start that workflow by hand. Forks are always refused. The verdict is only as trustworthy as the branch, because the branch's own workflow writes the `check.json` the reply reads; treat the reply as that run's report, and keep merge gates in the repository's required checks ([ADR 15](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/docs/adr/0015-a-qa-comment-tests-a-preview-and-never-runs-the-pull-requests-code.md), amendment "the project's own check").
 - **Scripted sign-in credentials** follow the rules in [Signing in](Signing-in#the-rules-for-ci-credentials).
 
-Found a way past the write policy? Report it privately, as [SECURITY.md](https://github.com/brunoboto96/SceneScout/blob/v3.31.1/SECURITY.md) describes.
+Found a way past the write policy? Report it privately, as [SECURITY.md](https://github.com/brunoboto96/SceneScout/blob/v3.32.0/SECURITY.md) describes.
