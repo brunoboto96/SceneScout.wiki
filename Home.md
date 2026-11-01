@@ -2,7 +2,7 @@
 
 **SceneScout turns the coding agent you already use into an exploratory tester for any web app.** It drives a real browser, measures every page, and writes a report of what is broken and what could be better, with evidence for each finding and, where there is one, a picture of the page.
 
-[![The demo app's dashboard with two defects outlined in red: 1, a yellow badge covering the All orders button; 2, the weekly chart image failing to load](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.34.1/examples/screenshots/dashboard-annotated.png)](https://github.com/brunoboto96/SceneScout/blob/v3.34.1/examples/report.md)
+[![The demo app's dashboard with two defects outlined in red: 1, a yellow badge covering the All orders button; 2, the weekly chart image failing to load](https://raw.githubusercontent.com/brunoboto96/SceneScout/v3.34.2/examples/screenshots/dashboard-annotated.png)](https://github.com/brunoboto96/SceneScout/blob/v3.34.2/examples/report.md)
 
 <sub>A run against the demo app, which has bugs planted on purpose. Two of its twelve findings are outlined; select the picture to read the whole report.</sub>
 
@@ -59,7 +59,7 @@ Before you point it at anything with real data, read the [safety model](Safety-m
 
 The guide explains how to use SceneScout. These stay in the repository:
 
-- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.34.1/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings and lanes.
-- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.34.1/docs/ci.md): saved journeys, recording, test reports from templates, and every workflow.
-- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.34.1/docs/adr/README.md): why the rules are what they are.
-- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.34.1/skills/scenescout/SKILL.md): the text the agent follows.
+- [How it works, stage by stage](https://github.com/brunoboto96/SceneScout/blob/v3.34.2/docs/how-it-works.md): diagrams of a run, one action, the write policy, findings and lanes.
+- [Running it in CI](https://github.com/brunoboto96/SceneScout/blob/v3.34.2/docs/ci.md): saved journeys, recording, test reports from templates, and every workflow.
+- [The architecture decision records](https://github.com/brunoboto96/SceneScout/blob/v3.34.2/docs/adr/README.md): why the rules are what they are.
+- [The testing method](https://github.com/brunoboto96/SceneScout/blob/v3.34.2/skills/scenescout/SKILL.md): the text the agent follows.
